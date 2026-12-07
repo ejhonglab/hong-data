@@ -44,7 +44,7 @@ expected, and nothing secret is entered. If a download or the page is blocked, s
    experimenter, rig, response calculation or power) scaled to each other first.
 7. **Models**: models of KCs (their outputs on tensor, added in the Admin tab), each by its
    parameters, in a table sorted by any of them (the baseline models first, in a table of
-   their own); open one to see its KCs' spike counts to each odor, or compare them with
+   their own, then named collections of models, such as an experiment's); open one to see its KCs' spike counts to each odor, or compare them with
    datasets in the Compare tab. *Run a baseline model on ORN data* runs one on your own
    datasets of glomeruli (one run at a time, with how far along it is), to see and save
    its KCs' spike counts, its plots and what is needed to run it again.
@@ -762,6 +762,14 @@ reason, unknown ROI names, duplicate columns, non-numeric cells, ...).
   table, the baseline's parameters, the arguments of the call), `run.py` (the script
   that ran it: with olfsysm installed at the commit given, `python run.py` runs it
   again from those files), `provenance.json`, a README and its log.
+  *Model collections* come next, before the table of every model: named groups of models,
+  each in a table of its own like the baselines' (the same columns, defaults in grey, a
+  *Summary* of each model), under a short description of what the group tested and found.
+  The first is the KC-remapping queue's oracle co-responder suppression (E14): its 16 models,
+  each with APL on and acute APL off. A group's runs open and compare like any model's. The
+  groups are kept in the repository, in `app/model_collections.json` (a key, a title, a
+  description, the experiment's folder on tensor, and each model by its tag or variant,
+  base and summary); add a group there, deploy, and import it in the Admin tab.
   Click a
   parameter to sort by it (again: the other way), type in *Find models* to list only those
   with it in a value shown (or a run's name), and untick *Hide parameters the same for every
@@ -1206,7 +1214,7 @@ reason, unknown ROI names, duplicate columns, non-numeric cells, ...).
   - *Backups*: a button copying everything the site keeps into one of the folders it may
     write: the SQLite database (a consistent copy), and every dataset's files as uploaded,
     odor YAMLs, `Experiment.xml`, README and `metadata.json`, with reference data as read
-    in, the baseline models' files as imported, AL segmentation fits (each ~1.2 GB: its
+    in, the baseline models' and model collections' files as imported, AL segmentation fits (each ~1.2 GB: its
     model, held-out flies' results and log), and datasets deleted there (not raw or
     motion-corrected data, nor uploads under way, nor other model data, which is read on
     tensor, nor AL segmentation predictions, which a fit's model makes again, but for their ROIs as edited by hand in
@@ -1321,6 +1329,11 @@ reason, unknown ROI names, duplicate columns, non-numeric cells, ...).
     other files by SHA-256, runs gone or added), and any difference is said, there and in
     the Models tab. *Import again…* takes them as they are on tensor now; *Remove* takes it
     off (it is still in the table of every model), its copy moved to `data/deleted/`.
+    *Model collections*: the groups of `app/model_collections.json` (shown in the Models tab after the
+    baselines), each with how many of its models are found and its copy. *Import* copies all of a
+    group's files into `data/model_collections/<key>/` (by experiment folder), so backups have them;
+    until then its models are read on tensor. Its files on tensor are compared with the copy as a
+    baseline's are, and *Import again…* takes them as they are now.
   - *Delete datasets*: every dataset, newest upload first (with a filter), each with a
     Delete button that asks first. A deleted dataset is gone from the site at once; its
     files (as uploaded, with `metadata.json` holding every detail entered) are moved to

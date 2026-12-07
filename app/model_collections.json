@@ -1,0 +1,93 @@
+{
+ "about": "Collections of models shown in the Models tab, between the baseline models and every model (model_data.collections_config): each a key (letters, digits, _ and -: its copy's folder and in its runs' ids), a title, a description (paragraphs apart by a blank line), the experiment its models are of (a folder of model data on tensor, from its top) and its models, in the order shown: each by its name (its tag, else variant, in that folder's params.csv), base (for models of two bases with one name) and, if it is of another experiment, that experiment, with a summary of a few sentences. Their files are imported in the Admin tab.",
+ "collections": [
+  {
+   "key": "E14_oracle_coresponders",
+   "title": "Oracle co-responder suppression (E14)",
+   "description": "In the flies, APL keeps the KC responses to fruity esters (2h, IaA, pa) and small esters (2-but, eb, ep) apart, which earlier models did not. This experiment multiplied APL's weights onto the KCs that respond to both groups with APL off (the co-responders: 191 of the hemibrain's 1,732 KCs, 148 with claw coincidence 3) by 2 to 1000, with APL tuned again to a 5 % response rate. As controls, it did the same to as many random KCs, and to co-responders of alcohols and aldehydes.\n\nInhibiting the co-responders about 4 times harder (8 times without coincidence) reproduced the flies' separation at its measured size and brought the model's odor-odor distances closer to the control flies', at a cost in per-odor response rates; neither control did. The sets are picked from the model's own responses, so this is an upper bound for a rule acting on KCs, not a mechanism.",
+   "experiment": "Tom/claude_kc_remapping/data/model_outputs/E14_oracle_coresponders",
+   "models": [
+    {
+     "name": "base",
+     "base": "claw-dynamics",
+     "summary": "The base without claw coincidence: the claw-dynamics model (the hemibrain's KCs and their claws, APL's weights from the connectome, each claw's input and APL's inhibition of it simulated over time). Its somatic threshold and APL scale are tuned so that 5 % of KC-odor pairs respond with APL on (2 or more spikes); no KC's APL weights are changed. Runs: APL on, and acute APL off (the threshold kept, APL's output set to zero)."
+    },
+    {
+     "name": "f2",
+     "base": "claw-dynamics",
+     "summary": "The base without claw coincidence, with APL's weights onto the claws of its 191 co-responders (the KCs that respond with APL off to a fruity ester, 2h, IaA or pa, and to a small ester, 2-but, eb or ep) multiplied by 2. Its threshold is its base's, and APL's scale is tuned again so that 5 % of KC-odor pairs respond with APL on. Runs: APL on, and acute APL off (APL's output set to zero), which is its base's: without APL's output, its weights do not matter."
+    },
+    {
+     "name": "f4",
+     "base": "claw-dynamics",
+     "summary": "The base without claw coincidence, with APL's weights onto the claws of its 191 co-responders (the KCs that respond with APL off to a fruity ester, 2h, IaA or pa, and to a small ester, 2-but, eb or ep) multiplied by 4. Its threshold is its base's, and APL's scale is tuned again so that 5 % of KC-odor pairs respond with APL on. Runs: APL on, and acute APL off (APL's output set to zero), which is its base's: without APL's output, its weights do not matter."
+    },
+    {
+     "name": "f8",
+     "base": "claw-dynamics",
+     "summary": "The base without claw coincidence, with APL's weights onto the claws of its 191 co-responders (the KCs that respond with APL off to a fruity ester, 2h, IaA or pa, and to a small ester, 2-but, eb or ep) multiplied by 8. Of the factors, the closest to the flies' separation of the two groups. Its threshold is its base's, and APL's scale is tuned again so that 5 % of KC-odor pairs respond with APL on. Runs: APL on, and acute APL off (APL's output set to zero), which is its base's: without APL's output, its weights do not matter."
+    },
+    {
+     "name": "f1000",
+     "base": "claw-dynamics",
+     "summary": "The base without claw coincidence, with APL's weights onto the claws of its 191 co-responders (the KCs that respond with APL off to a fruity ester, 2h, IaA or pa, and to a small ester, 2-but, eb or ep) multiplied by 1000, so that APL acts almost only on them. Its threshold is its base's, and APL's scale is tuned again so that 5 % of KC-odor pairs respond with APL on. Runs: APL on, and acute APL off (APL's output set to zero), which is its base's: without APL's output, its weights do not matter."
+    },
+    {
+     "name": "random_f4",
+     "base": "claw-dynamics",
+     "summary": "A control for f4: the base without claw coincidence, with APL's weights onto the claws of 191 random KCs that are not co-responders multiplied by 4. Its threshold is its base's, and APL's scale is tuned again so that 5 % of KC-odor pairs respond with APL on. Runs: APL on, and acute APL off (APL's output set to zero), which is its base's: without APL's output, its weights do not matter."
+    },
+    {
+     "name": "random_f1000",
+     "base": "claw-dynamics",
+     "summary": "A control for f1000: the base without claw coincidence, with APL's weights onto the claws of 191 random KCs that are not co-responders multiplied by 1000, so that APL acts almost only on them. Its threshold is its base's, and APL's scale is tuned again so that 5 % of KC-odor pairs respond with APL on. Runs: APL on, and acute APL off (APL's output set to zero), which is its base's: without APL's output, its weights do not matter."
+    },
+    {
+     "name": "othergroup_f4",
+     "base": "claw-dynamics",
+     "summary": "A control for f4: the base without claw coincidence, with APL's weights onto the claws of 131 co-responders of another pair of groups (the KCs that respond with APL off to an alcohol, 1-5ol, 1-6ol or 1-8ol, and to an aldehyde, 6al or t2h) multiplied by 4. Its threshold is its base's, and APL's scale is tuned again so that 5 % of KC-odor pairs respond with APL on. Runs: APL on, and acute APL off (APL's output set to zero), which is its base's: without APL's output, its weights do not matter."
+    },
+    {
+     "name": "base",
+     "base": "claw-dynamics_coinc3",
+     "summary": "The base with claw coincidence 3: the claw-dynamics model (the hemibrain's KCs and their claws, APL's weights from the connectome, each claw's input and APL's inhibition of it simulated over time), in which a KC spikes only while at least 3 of its claws are active. Its somatic threshold and APL scale are tuned so that 5 % of KC-odor pairs respond with APL on (2 or more spikes); no KC's APL weights are changed. Runs: APL on, and acute APL off (the threshold kept, APL's output set to zero)."
+    },
+    {
+     "name": "f2",
+     "base": "claw-dynamics_coinc3",
+     "summary": "The base with claw coincidence 3, with APL's weights onto the claws of its 148 co-responders (the KCs that respond with APL off to a fruity ester, 2h, IaA or pa, and to a small ester, 2-but, eb or ep) multiplied by 2. Its threshold is its base's, and APL's scale is tuned again so that 5 % of KC-odor pairs respond with APL on. Runs: APL on, and acute APL off (APL's output set to zero), which is its base's: without APL's output, its weights do not matter."
+    },
+    {
+     "name": "f4",
+     "base": "claw-dynamics_coinc3",
+     "summary": "The base with claw coincidence 3, with APL's weights onto the claws of its 148 co-responders (the KCs that respond with APL off to a fruity ester, 2h, IaA or pa, and to a small ester, 2-but, eb or ep) multiplied by 4. Of the factors, the closest to the flies' separation of the two groups. Its threshold is its base's, and APL's scale is tuned again so that 5 % of KC-odor pairs respond with APL on. Runs: APL on, and acute APL off (APL's output set to zero), which is its base's: without APL's output, its weights do not matter."
+    },
+    {
+     "name": "f8",
+     "base": "claw-dynamics_coinc3",
+     "summary": "The base with claw coincidence 3, with APL's weights onto the claws of its 148 co-responders (the KCs that respond with APL off to a fruity ester, 2h, IaA or pa, and to a small ester, 2-but, eb or ep) multiplied by 8. Its threshold is its base's, and APL's scale is tuned again so that 5 % of KC-odor pairs respond with APL on. Runs: APL on, and acute APL off (APL's output set to zero), which is its base's: without APL's output, its weights do not matter."
+    },
+    {
+     "name": "f1000",
+     "base": "claw-dynamics_coinc3",
+     "summary": "The base with claw coincidence 3, with APL's weights onto the claws of its 148 co-responders (the KCs that respond with APL off to a fruity ester, 2h, IaA or pa, and to a small ester, 2-but, eb or ep) multiplied by 1000, so that APL acts almost only on them. Its threshold is its base's, and APL's scale is tuned again so that 5 % of KC-odor pairs respond with APL on. Runs: APL on, and acute APL off (APL's output set to zero), which is its base's: without APL's output, its weights do not matter."
+    },
+    {
+     "name": "random_f4",
+     "base": "claw-dynamics_coinc3",
+     "summary": "A control for f4: the base with claw coincidence 3, with APL's weights onto the claws of 148 random KCs that are not co-responders multiplied by 4. Its threshold is its base's, and APL's scale is tuned again so that 5 % of KC-odor pairs respond with APL on. Runs: APL on, and acute APL off (APL's output set to zero), which is its base's: without APL's output, its weights do not matter."
+    },
+    {
+     "name": "random_f1000",
+     "base": "claw-dynamics_coinc3",
+     "summary": "A control for f1000: the base with claw coincidence 3, with APL's weights onto the claws of 148 random KCs that are not co-responders multiplied by 1000, so that APL acts almost only on them. Its threshold is its base's, and APL's scale is tuned again so that 5 % of KC-odor pairs respond with APL on. Runs: APL on, and acute APL off (APL's output set to zero), which is its base's: without APL's output, its weights do not matter."
+    },
+    {
+     "name": "othergroup_f4",
+     "base": "claw-dynamics_coinc3",
+     "summary": "A control for f4: the base with claw coincidence 3, with APL's weights onto the claws of 114 co-responders of another pair of groups (the KCs that respond with APL off to an alcohol, 1-5ol, 1-6ol or 1-8ol, and to an aldehyde, 6al or t2h) multiplied by 4. Its threshold is its base's, and APL's scale is tuned again so that 5 % of KC-odor pairs respond with APL on. Runs: APL on, and acute APL off (APL's output set to zero), which is its base's: without APL's output, its weights do not matter."
+    }
+   ]
+  }
+ ]
+}

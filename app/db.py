@@ -325,6 +325,12 @@ CREATE TABLE IF NOT EXISTS model_baselines (  -- models chosen in the Admin tab,
     imported_json TEXT,                -- what they were: {"files": {name: {size, mtime_ns, sha256}}}, to tell drift by
     kwargs_json TEXT                   -- the fit_mb_model kwargs its model was made with, found when imported (model_data.model_kwargs)
 );
+CREATE TABLE IF NOT EXISTS model_collections (  -- the copies of the collections of models of app/model_collections.json, imported in the Admin tab (model_data.import_collection)
+    collection TEXT PRIMARY KEY,       -- its key there
+    imported_at TEXT NOT NULL,         -- when its files were copied into the data folder
+    imported_json TEXT NOT NULL,       -- what they were: {"files": {path in the copy: {size, mtime_ns, sha256}}, "members": {its model: its files}}
+    kwargs_json TEXT NOT NULL          -- the fit_mb_model kwargs each of its models was made with, found when imported (model_data.model_kwargs)
+);
 CREATE TABLE IF NOT EXISTS model_runs (  -- baseline models run on datasets of glomeruli, asked for in the Models tab, by the model worker (see model_runs.py)
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     name TEXT NOT NULL,                -- who asked for it (their first name, from Settings)

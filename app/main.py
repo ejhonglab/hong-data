@@ -2292,6 +2292,16 @@ async def models_baselines(request: Request) -> Response:
     return await run_in_threadpool(get)
 
 
+async def models_collections(request: Request) -> Response:
+    """The Models tab's collections of models, after the baselines (`model_data.collection_listing`)."""
+    def get():
+        out = model_data.collection_listing(db, config.TENSOR_ROOT)
+        for c in out["collections"]:
+            c["imported_at"] = _aware(c["imported_at"])
+        return _json_gzipped(request, out)
+    return await run_in_threadpool(get)
+
+
 async def models_run(request: Request) -> Response:
     """A model run's spike counts (?id=<its file's path on tensor>, or of a baseline's imported
     copy), KCs × odors, its odors matched to the odor table (`model_data.run`). 404 for one that
@@ -4147,6 +4157,15 @@ async def admin_models_baseline_delete(request: Request) -> Response:
     return JSONResponse({"deleted": True})
 
 
+async def admin_models_collection_import(request: Request) -> Response:
+    """A collection's files imported from tensor, in place of any copy (`model_data.import_collection`)."""
+    status, result = await run_in_threadpool(model_data.import_collection, db, request.path_params["key"], config.TENSOR_ROOT)
+    if status == 200:
+        log.info("collection %s imported in the Admin tab: %s models, %s files", result["key"], result["models"], result["files"])
+        result["imported_at"] = _aware(result["imported_at"])
+    return JSONResponse(result, status_code=status)
+
+
 # bundles of reference data imported in the Admin tab, by kind (see bundle_import.py)
 IMPORTERS = {imp.key: imp for imp in (metacyc_import.importer, lotus_import.importer)}
 
@@ -4517,6 +4536,7 @@ routes = [
     Route("/api/extractions/{id:int}/download", extractions_download),
     Route("/api/models", models_list),
     Route("/api/models/baselines", models_baselines),
+    Route("/api/models/collections", models_collections),
     Route("/api/models/run", models_run),
     Route("/api/models/run/download", models_run_download, methods=["POST"]),
     Route("/api/models/runs", model_runs_list),
@@ -4578,6 +4598,7 @@ routes = [
     Route("/api/admin/models/baselines", admin_models_baseline_add, methods=["POST"]),
     Route("/api/admin/models/baselines/{id:int}", admin_models_baseline_delete, methods=["DELETE"]),
     Route("/api/admin/models/baselines/{id:int}/import", admin_models_baseline_import, methods=["POST"]),
+    Route("/api/admin/models/collections/{key}/import", admin_models_collection_import, methods=["POST"]),
     Route("/api/admin/models/{id:int}", admin_models_update, methods=["PATCH"]),
     Route("/api/admin/models/{id:int}", admin_models_delete, methods=["DELETE"]),
     Route("/api/admin/metacyc", admin_metacyc),

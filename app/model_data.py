@@ -38,6 +38,13 @@ Each is listed with a few sentences in plain words of how its model was made (`b
 `SUMMARIES`, kept in the repository by its experiment's folder and name), shown by its Summary button.
 When imported, the ``fit_mb_model`` kwargs its model was made with are found (`model_kwargs`): those
 its files record, and that function's defaults at the commit they say made it, to fill in the rest.
+
+Collections of models are set in the repository (`COLLECTIONS`: each a title, a few sentences of what it is, and its
+models by their experiment's folder on tensor, name and base, each with a few sentences of its own), and shown between
+the baselines and every model, each in a table of its own (`collection_listing`). Their files are imported in the Admin
+tab (`import_collection`), as a baseline's are, and shown as imported, with how tensor's differ; until then (and models
+added to a collection since), they are read on tensor. Their runs' ids are of the collection (`COLLECTION_RUN`), whichever
+they are read from, so they open with no folder of model data added.
 """
 from __future__ import annotations
 
@@ -92,6 +99,11 @@ SUMMARIES = Path(__file__).with_name("baseline_summaries.json")
 DETAILS = Path(__file__).with_name("baseline_details.md")
 # what each model parameter means, a sentence or two (`param_glossary`): {"params": {name: text}}, shown on hover over its column
 GLOSSARY = Path(__file__).with_name("model_params.json")
+# the collections of models (`collections_config`): {"collections": [{"key", "title", "description", "experiment", "models":
+# [{"name", "base", "experiment", "summary"}]}]}
+COLLECTIONS = Path(__file__).with_name("model_collections.json")
+COLLECTION_KEY = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]*")  # (its copy's folder, and in its runs' ids)
+COLLECTION_RUN = "olfdb:collections/"  # the start of the id of a run of a collection's model: then <its key>/<its experiment's folder's name>/<its file>
 # where fit_mb_model was at a commit: al_analysis' mb_model.py until 2026-11-12 (after, it only forwards to olfsysm's),
 # then olfsysm's pyolfsysm (`fit_mb_model_defaults`); both repositories public, read from GitHub's raw files
 FIT_MB_MODEL = {"al_analysis": ("al_analysis/mb_model.py", "mb_model.py"), "olfsysm": ("pyolfsysm/mb_model.py",)}
@@ -617,6 +629,41 @@ def _sha256(path: Path) -> str:
     return h.hexdigest()
 
 
+def _model_files(folder: Path, m: dict) -> list[str]:
+    """A model's own files in its experiment's folder (`m` as scanned there), as imported: its provenance_<tag>.json, its
+    runs' spike count files and its rebuild archive's (`archive_of`), if it has them."""
+    names = [m["fit_provenance"]] if m["fit_provenance"] and (folder / m["fit_provenance"]).is_file() else []
+    names += [r["file"] for r in m["runs"]]
+    if rel := archive_of(folder, m):  # (its rebuild archive, what runs of it are made from)
+        names += [f"{rel}/{f.name}" for f in sorted((folder / rel).iterdir()) if f.is_file()]
+    return names
+
+
+def _copy_in(files: list[tuple[Path, str]], dest: Path) -> dict:
+    """Files copied into a folder of the data folder, in place of what it held: each (where it is, its path in `dest`),
+    its time kept (imported again unchanged, backups are still current). They are copied into ``<dest>.partial`` first, so
+    `dest` is only ever whole. Returns what they were, by their paths in `dest`: ``size``, ``mtime_ns`` and ``sha256``.
+    Raises OSError (`dest` left as it was)."""
+    part, old = dest.with_name(f"{dest.name}{PARTIAL}"), dest.with_name(f"{dest.name}.old")
+    out = {}
+    try:
+        shutil.rmtree(part, ignore_errors=True)
+        for src, rel in files:
+            (part / rel).parent.mkdir(parents=True, exist_ok=True)
+            st = src.stat()
+            shutil.copy2(src, part / rel)
+            out[rel] = {"size": st.st_size, "mtime_ns": st.st_mtime_ns, "sha256": _sha256(part / rel)}
+        shutil.rmtree(old, ignore_errors=True)
+        if dest.exists():
+            dest.rename(old)
+        part.rename(dest)
+        shutil.rmtree(old, ignore_errors=True)
+    except OSError:
+        shutil.rmtree(part, ignore_errors=True)
+        raise
+    return out
+
+
 def add_baseline(db, body: dict, root: Path) -> tuple[int, dict]:
     """Choose a model as a baseline ({"experiment": its ``<source id>/<folder>`` as `listing`
     keys it, "row": its row}), its files imported (`import_baseline`). It is kept by its
@@ -674,26 +721,11 @@ def import_baseline(db, baseline_id: int, root: Path) -> tuple[int, dict]:
         return 400, {"error": str(err)}
     if m is None:
         return 404, {"error": f"no model {b['name'] or 'in row {}'.format(b['row'] + 1)} in the {PARAMS} of {b['experiment']} any more"}
-    names = [n for n in (PARAMS, PROVENANCE, m["fit_provenance"]) if n and (folder / n).is_file()] + [r["file"] for r in m["runs"]]
-    if rel := archive_of(folder, m):  # (its rebuild archive, what runs of it are made from)
-        names += [f"{rel}/{f.name}" for f in sorted((folder / rel).iterdir()) if f.is_file()]
-    dest, part = baseline_dir(baseline_id), config.MODEL_BASELINES_DIR / f"{baseline_id}{PARTIAL}"
-    files = {}
+    names = [n for n in (PARAMS, PROVENANCE) if (folder / n).is_file()] + _model_files(folder, m)
+    dest = baseline_dir(baseline_id)
     try:
-        shutil.rmtree(part, ignore_errors=True)
-        for n in names:
-            (part / n).parent.mkdir(parents=True, exist_ok=True)
-            st = (folder / n).stat()
-            shutil.copy2(folder / n, part / n)  # (its time kept: imported again unchanged, backups are still current)
-            files[n] = {"size": st.st_size, "mtime_ns": st.st_mtime_ns, "sha256": _sha256(part / n)}
-        old = config.MODEL_BASELINES_DIR / f"{baseline_id}.old"
-        shutil.rmtree(old, ignore_errors=True)
-        if dest.exists():
-            dest.rename(old)
-        part.rename(dest)
-        shutil.rmtree(old, ignore_errors=True)
+        files = _copy_in([(folder / n, n) for n in names], dest)
     except OSError as err:
-        shutil.rmtree(part, ignore_errors=True)
         return 500, {"error": f"its files could not be imported: {err}"}
     with db.connect() as con:
         con.execute("UPDATE model_baselines SET imported_at = ?, imported_json = ?, row = ? WHERE id = ?",
@@ -880,6 +912,11 @@ def drift(b: dict, e: dict, m: dict, root: Path) -> list[str]:
         now_e, now_m = _found(scan(folder), b)
     except ScanError as err:
         return [str(err)]
+    return _drift(b, e, m, folder, now_e, now_m)
+
+
+def _drift(b: dict, e: dict, m: dict, folder: Path, now_e: Optional[dict], now_m: Optional[dict]) -> list[str]:
+    """`drift`'s, of the experiment and model as scanned on tensor (`now_e`, `now_m`; None if not there), in `folder`."""
     out = []
     if now_m is None:
         out.append(f"no model {b['name'] or 'in row {}'.format(b['row'] + 1)} in its {PARAMS} any more" if now_e else f"no {PARAMS} any more")
@@ -994,6 +1031,236 @@ def baseline_listing(db, root: Path) -> dict:
     return out
 
 
+# ------------------------------------------------------------------ collections
+def collections_config() -> tuple[list[dict], Optional[str]]:
+    """The collections of models of `COLLECTIONS`, in its order: each with ``key``, ``title``, ``description`` (or None)
+    and ``models``, each with ``name`` (its tag, else variant, in its params.csv), ``base`` (or None: of models of two
+    bases with one name, the first), ``experiment`` (its folder on tensor, from its top: its own, else its collection's),
+    ``folder`` (that folder's name, which its copy is kept under) and ``summary`` (or None).
+
+    Returns:
+        (those collections, None), or (none, why the file is not as it should be); with no file, none and None.
+    """
+    try:
+        raw = json.loads(COLLECTIONS.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        return [], None
+    except (OSError, ValueError) as e:
+        return [], f"{COLLECTIONS.name} could not be read: {e}"
+    try:
+        return _checked_collections(raw), None
+    except ValueError as e:
+        return [], f"{COLLECTIONS.name}: {e}"
+
+
+def _text(v: Any, what: str, required: bool = False) -> Optional[str]:
+    """A text of `COLLECTIONS`, stripped (None if left out, unless `required`). Raises ValueError, saying `what` it is."""
+    if v is None and not required:
+        return None
+    if not isinstance(v, str) or not v.strip():
+        raise ValueError(f"{what} is to be text{'' if required else ', or left out'}")
+    return v.strip()
+
+
+def _checked_collections(raw: Any) -> list[dict]:
+    """`collections_config`'s, of `COLLECTIONS` as read. Raises ValueError for what is not as it should be."""
+    items = raw.get("collections") if isinstance(raw, dict) else None
+    if not isinstance(items, list):
+        raise ValueError('expected {"collections": [...]}')
+    out = []
+    for i, c in enumerate(items, 1):
+        key = c.get("key") if isinstance(c, dict) else None
+        if not isinstance(key, str) or not COLLECTION_KEY.fullmatch(key):
+            raise ValueError(f"collection {i} has no key of letters, digits, _ and - (not first)")
+        if any(x["key"] == key for x in out):
+            raise ValueError(f"two collections are keyed {key}")
+        models, folders, members = c.get("models"), {}, []
+        if not isinstance(models, list) or not models:
+            raise ValueError(f"{key} has no models")
+        for j, m in enumerate(models, 1):
+            what = f"{key}'s model {j}"
+            if not isinstance(m, dict):
+                raise ValueError(f"{what} is not an object")
+            name = _text(m.get("name"), f"{what}'s name (its tag, or variant, in its params.csv)", True)
+            exp = _text(m.get("experiment", c.get("experiment")), f"{what}'s experiment (its folder on tensor, from its top)", True).strip("/")
+            parts = exp.split("/")
+            if any(p in ("", ".", "..") for p in parts):
+                raise ValueError(f"{what}'s experiment, {exp}, is not the path of a folder from the top of tensor")
+            if folders.setdefault(parts[-1], exp) != exp:
+                raise ValueError(f"{key} has models of two experiments named {parts[-1]} ({folders[parts[-1]]} and {exp}): its copy keeps "
+                                 "them by that name")
+            member = {"name": name, "base": _text(m.get("base"), f"{what}'s base"), "experiment": exp, "folder": parts[-1],
+                      "summary": _text(m.get("summary"), f"{what}'s summary")}
+            if any(_member_key(x) == _member_key(member) for x in members):
+                raise ValueError(f"{key} has {_named(member)} of {exp} twice")
+            members.append(member)
+        out.append({"key": key, "title": _text(c.get("title"), f"{key}'s title", True),
+                    "description": _text(c.get("description"), f"{key}'s description"), "models": members})
+    return out
+
+
+def _member_key(mem: dict) -> str:
+    """A collection's model (`collections_config`'s) as its copy's record keys it: its experiment's folder's name, its name and base."""
+    return json.dumps([mem["folder"], mem["name"], mem["base"]])
+
+
+def _named(mem: dict) -> str:
+    return mem["name"] + (f" (base {mem['base']})" if mem["base"] is not None else "")
+
+
+def collection_dir(key: str) -> Path:
+    """Where a collection's files are imported (`import_collection`): a folder for each of its experiments, by the name of
+    its folder on tensor, laid out as that."""
+    return config.MODEL_COLLECTIONS_DIR / key
+
+
+def _collection_rows(db) -> dict[str, dict]:
+    """The collections imported, by key: ``imported_at``, ``files`` and ``members`` (as `import_collection` records them),
+    and ``kwargs`` (by `_member_key`)."""
+    with db.connect() as con:
+        rows = con.execute("SELECT * FROM model_collections").fetchall()
+    out = {}
+    for r in rows:
+        imported = json.loads(r["imported_json"])
+        out[r["collection"]] = {"imported_at": r["imported_at"], "files": imported["files"], "members": imported["members"],
+                                "kwargs": json.loads(r["kwargs_json"])}
+    return out
+
+
+def import_collection(db, key: str, root: Path) -> tuple[int, dict]:
+    """Copy a collection's files from tensor into the data folder (`collection_dir`, so backups have them), in place of any
+    copy made before: of each of its experiments, its params.csv and provenance.json, and of each of its models there, its
+    own files, as a baseline's are imported (`_model_files`), with what they were (size, time and SHA-256) to tell drift
+    by, and the fit_mb_model kwargs each model was made with (`model_kwargs`). Nothing is copied unless every model is found.
+
+    Returns:
+        (HTTP status, {``key``, ``imported_at``, ``models`` and ``files`` (how many)}; or {"error"}).
+    """
+    cols, err = collections_config()
+    c = next((c for c in cols if c["key"] == key), None)
+    if c is None:
+        return 404, {"error": err or f"no collection {key} in {COLLECTIONS.name}"}
+    files, members = [], {}  # ((where it is, its path in the copy)); _member_key -> its files, by their paths in its experiment's folder
+    for exp in dict.fromkeys(mem["experiment"] for mem in c["models"]):
+        mems = [mem for mem in c["models"] if mem["experiment"] == exp]
+        folder, s, error = _collection_scan(key, mems[0], False, root)
+        if error is not None:
+            return 400, {"error": error}
+        shared, names = [n for n in (PARAMS, PROVENANCE) if (folder / n).is_file()], {}
+        for mem in mems:
+            m = _find([x for x in s["models"] if x["experiment"] == ""], mem["name"], mem["base"], None)
+            if m is None:
+                return 404, {"error": f"no model {_named(mem)} in the {PARAMS} of {exp}"}
+            members[_member_key(mem)] = [*shared, *_model_files(folder, m)]
+            names.update(dict.fromkeys(members[_member_key(mem)]))
+        files += [(folder / n, f"{mems[0]['folder']}/{n}") for n in names]
+    dest = collection_dir(key)
+    try:
+        copied = _copy_in(files, dest)
+    except OSError as e:
+        return 500, {"error": f"its files could not be imported: {e}"}
+    kwargs = {}
+    for mem in c["models"]:
+        folder = dest / mem["folder"]
+        _, m = _found(scan(folder), {**mem, "row": None})
+        kwargs[_member_key(mem)] = model_kwargs(folder, m) if m else None
+    at = now()
+    with db.connect() as con:
+        con.execute("INSERT OR REPLACE INTO model_collections (collection, imported_at, imported_json, kwargs_json) VALUES (?, ?, ?, ?)",
+                    (key, at, json.dumps({"files": copied, "members": members}), json.dumps(kwargs)))
+    return 200, {"key": key, "imported_at": at, "models": len(members), "files": len(copied)}
+
+
+def _collection_scan(key: str, mem: dict, imported: bool, root: Path) -> tuple[Optional[Path], Optional[dict], Optional[str]]:
+    """Where a collection's model is read: its copy of its experiment's folder (if `imported`), else that folder on tensor;
+    as (that folder, its `scan`, None), or (None, None, why it cannot be read)."""
+    if imported:
+        folder = collection_dir(key) / mem["folder"]
+    else:
+        c = tensor.check_dir(mem["experiment"], root)
+        if not c["ok"]:
+            return None, None, f"{mem['experiment']} cannot be read: {c['error']}"
+        folder = root / c["path"]
+    try:
+        return folder, scan(folder), None
+    except ScanError as e:
+        return None, None, f"its imported copy cannot be read: {e}" if imported else str(e)
+
+
+def _member_drift(row: dict, mem: dict, e: dict, m: dict, on_tensor: tuple) -> list[str]:
+    """How a collection's model's files on tensor differ from its copy (`drift`'s; `row` its collection's record, `e` and `m`
+    its experiment and model as scanned in the copy, `on_tensor` its experiment's folder there as `_collection_scan` gives
+    it), its own row of params.csv said of it."""
+    folder, s, error = on_tensor
+    if error is not None:
+        return [error]
+    where = f"{mem['folder']}/"
+    b = {"experiment": mem["experiment"], "name": mem["name"], "base": mem["base"], "row": None,
+         "files": {n: row["files"][where + n] for n in row["members"].get(_member_key(mem), []) if where + n in row["files"]}}
+    now_e, now_m = _found(s, b)
+    own = f"its row of {PARAMS}"
+    return [f"{_named(mem)}'s row of {PARAMS}{d[len(own):]}" if d.startswith(own) else d for d in _drift(b, e, m, folder, now_e, now_m)]
+
+
+def collection_listing(db, root: Path) -> dict:
+    """The collections' tables, as `baseline_listing`'s of the baselines: each model as imported (`import_collection`), with
+    how its files on tensor differ from that (`drift`), or if not (never imported, or added to its collection since), as on
+    tensor (scanning only its experiment's folder).
+
+    Returns:
+        dict with ``collections`` (as `collections_config` has them, with ``imported_at`` (None if never imported), ``drift``
+        (how its models' files on tensor differ from their copy, each said once; None if never imported), and each of its
+        ``models`` with ``ok``, ``error`` (why it is not shown), ``imported`` (whether it is shown as imported), ``kwargs``
+        (`model_kwargs`', as imported; None if not) and ``model`` (its index in ``models``)), ``experiments``, ``models``
+        (each with ``collection``, its key, and ``member``, its index in its models; its runs' ids
+        `COLLECTION_RUN`<key>/<its experiment's folder's name>/<file>) and ``columns``, as `listing`'s (experiments keyed
+        ``collection:<key>/<its folder's name>``), ``glossary`` (`param_glossary`'s) and ``error`` (why `COLLECTIONS`
+        cannot be taken, or None).
+    """
+    cols, err = collections_config()
+    rows, srcs = _collection_rows(db), sources(db)
+    out = {"collections": [], "experiments": {}, "models": [], "error": err}
+    keys, lists = {}, {k: [] for k in LISTS}
+    for c in cols:
+        row = rows.get(c["key"])
+        entry = {**{k: c[k] for k in ("key", "title", "description")}, "imported_at": row["imported_at"] if row else None,
+                 "drift": [] if row else None, "models": []}
+        out["collections"].append(entry)
+        scans = {}  # (whether imported, its experiment) -> `_collection_scan`'s
+        for i, mem in enumerate(c["models"]):
+            imported = bool(row) and _member_key(mem) in row["members"]
+            item = {**mem, "ok": False, "error": None, "imported": imported, "kwargs": None, "model": None}
+            entry["models"].append(item)
+            for where in ((imported, mem["experiment"]), *([(False, mem["experiment"])] if imported else [])):
+                if where not in scans:
+                    scans[where] = _collection_scan(c["key"], mem, where[0], root)
+            folder, s, error = scans[(imported, mem["experiment"])]
+            e, m = _found(s, {**mem, "row": None}) if error is None else (None, None)
+            if m is None:
+                item["error"] = error or (f"its imported copy has no model {_named(mem)}" if imported
+                                          else f"no {PARAMS} in it" if e is None else f"no model {_named(mem)} in its {PARAMS}")
+                continue
+            if imported:
+                item["kwargs"] = row["kwargs"].get(_member_key(mem))
+                for d in _member_drift(row, mem, e, m, scans[(False, mem["experiment"])]):
+                    if d not in entry["drift"]:
+                        entry["drift"].append(d)
+            src = _source_of(mem["experiment"], srcs)
+            sub = mem["experiment"][len(src["path"]) + 1:] if src else mem["experiment"]
+            key = f"collection:{c['key']}/{mem['folder']}"
+            out["experiments"].setdefault(key, _listed_experiment(src, sub, e))
+            out["models"].append({**_listed_model(m, key, f"{COLLECTION_RUN}{c['key']}/{mem['folder']}", sub), "collection": c["key"],
+                                  "member": i})
+            item.update(ok=True, model=len(out["models"]) - 1)
+            for k in [*e["params"], *e["keys"]]:
+                keys[k] = keys.get(k, 0) + 1
+            for k in LISTS:
+                lists[k] += parse_list((src or DEFAULTS)[k])
+    out["columns"] = _columns(keys, lists)
+    out["glossary"] = param_glossary()
+    return out
+
+
 # ------------------------------------------------------------------ a model's responses
 def _odor_axis(ix: pd.Index) -> bool:
     """Whether a table's index (or columns) is of odors: named so, or mostly odor strings."""
@@ -1017,11 +1284,16 @@ def run_info(db, run_id: str, root: Path) -> dict:
     baseline's imported copy (`BASELINE_RUN`), ``source`` is None, ``folder`` the copy's, ``file``
     its path from its experiment's parent's, and ``baseline`` the baseline (`_baseline_rows`'). Of
     a baseline run on datasets (`JOB_RUN`), ``source`` is None too, ``job`` its id, and
-    ``folder`` its `JOB_VIEW`."""
+    ``folder`` its `JOB_VIEW`. Of a run of a collection's model (`COLLECTION_RUN`), ``source`` is None,
+    ``folder`` the one it is read from (`_collection_scan`'s) and ``collection`` (``key``, ``title``,
+    ``member``: its model, as `collections_config` has it; ``imported_at`` and ``record``, its collection's
+    record, if it is read from the copy, else None)."""
     if run_id.startswith(BASELINE_RUN):
         return _baseline_run_info(db, run_id)
     if run_id.startswith(JOB_RUN):
         return _job_run_info(run_id)
+    if run_id.startswith(COLLECTION_RUN):
+        return _collection_run_info(db, run_id, root)
     srcs = [s for s in sources(db) if run_id.startswith(s["path"] + "/")]
     src = max(srcs, key=lambda s: len(s["path"]), default=None)
     rel = run_id[len(src["path"]) + 1:] if src else ""
@@ -1069,6 +1341,32 @@ def _job_run_info(run_id: str) -> dict:
         raise LookupError(f"{rel} is not of run #{jid}")
     return {"source": None, "job": int(jid), "folder": folder, "file": f"run_{jid}/{rel}", "path": folder / rel, "model": m,
             "experiment": s["experiments"][0]}
+
+
+def _collection_run_info(db, run_id: str, root: Path) -> dict:
+    key, _, rest = run_id[len(COLLECTION_RUN):].partition("/")
+    name, _, rel = rest.partition("/")
+    cols, _ = collections_config()
+    c = next((c for c in cols if c["key"] == key), None)
+    mems = [mem for mem in c["models"] if mem["folder"] == name] if c else []
+    if not mems or not rel.endswith(SUFFIX):
+        raise LookupError("no such model run (of a collection)")
+    row = _collection_rows(db).get(key)
+    for imported in (True, False):  # (its models imported, read from the copy; the others, on tensor)
+        mine = [mem for mem in mems if (bool(row) and _member_key(mem) in row["members"]) == imported]
+        if not mine:
+            continue
+        folder, s, error = _collection_scan(key, mine[0], imported, root)
+        if error is not None:
+            raise LookupError(error)
+        e = next((e for e in s["experiments"] if e["key"] == ""), None)
+        for mem in mine:
+            m = _find([x for x in s["models"] if x["experiment"] == ""], mem["name"], mem["base"], None) if e else None
+            if m is not None and any(r["file"] == rel for r in m["runs"]):
+                return {"source": None, "folder": folder, "file": f"{name}/{rel}", "path": folder / rel, "model": m, "experiment": e,
+                        "collection": {"key": key, "title": c["title"], "member": mem, "imported_at": row["imported_at"] if imported else None,
+                                       "record": row if imported else None}}
+    raise LookupError(f"{rel} is not a run of a model of the collection {key}")
 
 
 def _baseline_run_info(db, run_id: str) -> dict:
@@ -1152,13 +1450,18 @@ def run(db, run_id: str, index: OdorIndex, root: Optional[Path] = None) -> dict:
     """A model run for the Models tab: `read_run`'s, with its ``id`` and ``file`` (its path on
     tensor, from its top), its experiment's ``provenance`` (as it is, or None) and its model's
     own (``fit_provenance``, `fit_provenance`'s); of a baseline's imported copy, ``file`` its path on
-    tensor when imported, and ``imported`` (``at``, ``drift``: `drift`'s). Raises LookupError (see
+    tensor when imported, and ``imported`` (``at``, ``drift``: `drift`'s); of a collection's model, ``file``
+    its path on tensor, and ``imported`` as a baseline's if it is read from the copy. Raises LookupError (see
     `run_file`)."""
     root = root or config.TENSOR_ROOT
     info = run_info(db, run_id, root)
-    b, imported = info.get("baseline"), None
+    b, col, imported = info.get("baseline"), info.get("collection"), None
     if b:
         imported = {"at": b["imported_at"], "drift": drift(b, info["experiment"], info["model"], root)}
-    file = f"{b['experiment']}/{info['path'].relative_to(info['folder']).as_posix()}" if b else info["file"] if info.get("job") else run_id
+    elif col and col["imported_at"]:
+        imported = {"at": col["imported_at"], "drift": _member_drift(col["record"], col["member"], info["experiment"], info["model"],
+                                                                     _collection_scan(col["key"], col["member"], False, root))}
+    rel = info["path"].relative_to(info["folder"]).as_posix()
+    file = f"{b['experiment']}/{rel}" if b else f"{col['member']['experiment']}/{rel}" if col else info["file"] if info.get("job") else run_id
     return {"id": run_id, "file": file, "imported": imported, "job": info.get("job"),
             "provenance": info["experiment"]["provenance"], "fit_provenance": fit_provenance(info), **read_run(info["path"], index)}

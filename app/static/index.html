@@ -1160,6 +1160,14 @@ try {
           <button type="button" class="btn" id="admin-baseline-add">Make it a baseline</button>
         </div>
         <div id="admin-baseline-result" aria-live="polite"></div>
+        <h3 class="subhead">Model collections</h3>
+        <p class="muted small">Named groups of models, each shown in the Models tab in a table of its own, after the baseline models, with a
+          description of the group and a summary of each model. They are kept in the repository (<code>app/model_collections.json</code>: a group's
+          title, description, experiment folder on tensor and models, by tag or variant and base), so a group is added or changed there and
+          deployed. Importing a group copies its models' files into olfdb, as a baseline's are, so backups have them; until then they are read
+          on tensor. <i>Import again…</i> takes them as they are on tensor now.</p>
+        <div id="admin-collections-list"></div>
+        <div id="admin-collection-result" aria-live="polite"></div>
         <h3 class="subhead" id="model-form-head">Add a folder</h3>
         <label class="field imp-tensor"><span>Choose a folder on tensor <span class="muted">(its path from the top of tensor)</span></span>
           <input id="model-path" data-tensor-path spellcheck="false" autocomplete="off" placeholder="e.g. Tom/claude_kc_remapping/data/model_outputs"><span class="path-msg" id="model-path-msg" aria-live="polite"></span></label>
@@ -1369,6 +1377,7 @@ try {
         <div id="mruns-active"></div>
         <div id="mruns-past" class="models-table-wrap mruns-past"></div>
       </div>
+      <div id="models-collections" aria-live="polite"></div>
       <div id="models-status" aria-live="polite"></div>
       <div class="step" id="models-table-step" hidden>
         <div class="step-head"><h2>Every model <span class="muted" id="models-count"></span></h2></div>

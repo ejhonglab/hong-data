@@ -5120,6 +5120,10 @@ class AdminPage {
       const r = e.target.closest('[data-reimport]');
       if (r) this.importBaseline(+r.dataset.reimport);
     });
+    $('#admin-collections-list').addEventListener('click', (e) => {
+      const b = e.target.closest('[data-import-coll]');
+      if (b) this.importCollection(b.dataset.importColl);
+    });
     $('#admin-ds-filter').addEventListener('input', () => this._showDatasets());
     $('#admin-ds-list').addEventListener('click', (e) => {
       const b = e.target.closest('[data-delete]');
@@ -5994,10 +5998,12 @@ class AdminPage {
     for (const by of imported) by.load();
   }
 
-  // the folders of model data added, each with what it has (as the Models tab reads it); the baselines, and the models to choose them from
+  // the folders of model data added, each with what it has (as the Models tab reads it); the baselines, and the models to
+  // choose them from; the collections of models
   async loadModels() {
     const box = $('#admin-models-list');
     this.loadBaselines();
+    this.loadCollections();
     try { this.modelListing = await api('/api/models'); } catch (e) {
       box.replaceChildren(msgBox('error', `Could not load the model data: ${esc(e.message)}`));
       return;
@@ -6099,6 +6105,62 @@ class AdminPage {
     }
     modelsPage.invalidate();
     this.loadBaselines();
+  }
+
+  // the collections of models (app/model_collections.json), each with its models found and its copy in olfdb
+  async loadCollections() {
+    const box = $('#admin-collections-list');
+    let c;
+    try { c = await api('/api/models/collections'); } catch (e) {
+      box.replaceChildren(msgBox('error', `Could not load the collections of models: ${esc(e.message)}`));
+      return;
+    }
+    this.collectionList = c.collections;
+    const bad = c.error ? msgBox('error', `<code>app/model_collections.json</code>: ${esc(c.error)}`) : null;
+    if (!c.collections.length) {
+      box.replaceChildren(...(bad ? [bad] : []));
+      if (!bad) box.innerHTML = '<p class="muted small">None in <code>app/model_collections.json</code>.</p>';
+      return;
+    }
+    const copy = (x) => {
+      if (!x.imported_at) return '<span class="warn">not imported</span> <span class="muted small">(read on tensor, not backed up)</span>';
+      const when = `<span class="muted small">imported ${esc(fmtWhen(x.imported_at))}</span>`;
+      const later = x.models.filter((m) => m.ok && !m.imported).length;
+      return (x.drift.length ? `<span class="warn">tensor's differs:</span> <span class="small">${esc(x.drift.join('; '))}</span>` : 'as on tensor')
+        + (later ? `<br><span class="warn">${later} added since, read on tensor</span>` : '') + `<br>${when}`;
+    };
+    const shown = (x) => {
+      const ok = x.models.filter((m) => m.ok).length, bad = x.models.filter((m) => !m.ok);
+      return `${ok} of ${x.models.length}${bad.length ? `<br><span class="bad small">not found: ${bad.map((m) => `${esc(m.name)}${m.base != null
+        ? ` (base ${esc(m.base)})` : ''}: ${esc(m.error)}`).join('; ')}</span>` : ''}`;
+    };
+    box.innerHTML = `<table class="odor-table"><thead><tr><th>Collection</th><th>Models shown</th><th>Its copy in olfdb</th><th></th></tr></thead><tbody>
+      ${c.collections.map((x) => `<tr><td>${esc(x.title)}<br><span class="muted small"><code>${esc(x.key)}</code></span></td>
+        <td>${shown(x)}</td><td>${copy(x)}</td>
+        <td><button type="button" class="btn small" data-import-coll="${esc(x.key)}">${x.imported_at ? 'Import again…' : 'Import'}</button></td></tr>`).join('')}</tbody></table>`;
+    if (bad) box.prepend(bad);
+  }
+
+  // a collection's files (re)imported from tensor: when it has a copy, once asked, as that is replaced
+  async importCollection(key) {
+    const x = this.collectionList?.find((c) => c.key === key), out = $('#admin-collection-result');
+    if (!x) return;
+    if (x.imported_at) {
+      $('#edit-confirm-q').textContent = `Import ${x.title} again from tensor?`;
+      $('#edit-confirm-detail').textContent = `Its copy in olfdb, imported ${fmtWhen(x.imported_at)}, is replaced by its models' files on tensor now`
+        + (x.drift?.length ? `, which differ from it: ${x.drift.join('; ')}.` : ' (the same, as last checked).') + ' Backups made before keep the copy they have.';
+      if (await askDialog($('#edit-confirm')) !== 'yes') return;
+    }
+    out.replaceChildren(msgBox('info', `Importing ${esc(x.title)}…`));
+    try {
+      const r = await api(`/api/admin/models/collections/${encodeURIComponent(key)}/import`, { method: 'POST', json: {} });
+      out.replaceChildren(msgBox('ok', `Imported ${esc(x.title)}: ${r.models} models, ${r.files} files from tensor (${esc(fmtWhen(r.imported_at))}).
+        The <a href="#models">Models tab</a> shows it.`));
+    } catch (e) {
+      out.replaceChildren(msgBox('error', `Not imported: ${esc(e.message)}`));
+    }
+    modelsPage.invalidate();
+    this.loadCollections();
   }
 
   async removeBaseline(id) {

@@ -514,6 +514,10 @@ button.link { background: none; border: 0; padding: 0; color: var(--accent); tex
 .models-base-details table { border-collapse: collapse; margin: 6px 0; font-size: 0.9em; }
 .models-base-details th, .models-base-details td { border: 1px solid var(--rule); padding: 2px 8px; text-align: right; white-space: nowrap; }
 .models-base-details th:first-child, .models-base-details td:first-child { text-align: left; }
+/* a collection of models (models.js renderCollections): its description, and its table as the baselines' (taller: a group of a few dozen) */
+.models-coll-desc { max-width: 90ch; }
+.models-coll-desc p { margin: 0 0 8px; }
+.models-base-wrap.models-coll-table { max-height: 70vh; }
 .models-loading { display: flex; align-items: center; gap: 10px; margin: 0 0 12px; }
 .models-loading[hidden] { display: none; }
 .models-tools { flex-wrap: wrap; }

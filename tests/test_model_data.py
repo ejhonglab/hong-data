@@ -68,11 +68,12 @@ def outputs(root):  # noqa: F811
 
 @pytest.fixture
 def copies(tmp_path, monkeypatch):
-    """A data folder of the test's own, for baselines' imported files (and those deleted)."""
+    """A data folder of the test's own, for baselines' and collections' imported files (and those deleted)."""
     from app import config
 
     data = tmp_path / "data"
-    for k, v in {"DATA_DIR": data, "MODEL_BASELINES_DIR": data / "model_baselines", "DELETED_DIR": data / "deleted"}.items():
+    for k, v in {"DATA_DIR": data, "MODEL_BASELINES_DIR": data / "model_baselines", "MODEL_COLLECTIONS_DIR": data / "model_collections",
+                 "DELETED_DIR": data / "deleted"}.items():
         monkeypatch.setattr(config, k, v)
     return data
 
@@ -447,6 +448,162 @@ def test_baseline_details(main, copies, tmp_path, monkeypatch):  # noqa: F811
                                                          "</tr>\n</thead>\n<tbody>\n<tr>\n<td>1</td>\n<td>2</td>\n</tr>\n</tbody>\n</table>")
     monkeypatch.setattr(model_data, "DETAILS", tmp_path / "none.md")
     assert call(main.models_baselines)[1]["details"] is None
+
+
+
+COLLECTIONS = {"collections": [
+    {"key": "c1", "title": "Two of E1", "description": "Para one.\n\nPara two.", "experiment": "tom/model_outputs/E1_apl",
+     "models": [{"name": "k0", "base": "claw-dynamics", "summary": "Of claw-dynamics."}, {"name": "k0_x", "summary": "Fitted."},
+                {"name": "f2", "experiment": "tom/model_outputs/E2_gain/"}]},
+    {"key": "c2", "title": "Missing", "experiment": "tom/model_outputs/E1_apl", "models": [{"name": "nope"}]},
+]}
+
+
+@pytest.fixture
+def collections(tmp_path, monkeypatch):
+    """The collections of models as COLLECTIONS has them (rewritten by `write`)."""
+    f = tmp_path / "model_collections.json"
+    monkeypatch.setattr(model_data, "COLLECTIONS", f)
+
+    def write(doc=COLLECTIONS):
+        f.write_text(doc if isinstance(doc, str) else json.dumps(doc))
+    write()
+    return write
+
+
+def test_collections_config(collections, tmp_path, monkeypatch):
+    """The collections of model_collections.json, checked: each model by its name, base and experiment (its own, else its
+    collection's), and what is wrong said (none, with no file)."""
+    cols, err = model_data.collections_config()
+    assert err is None and [c["key"] for c in cols] == ["c1", "c2"] and cols[0]["description"] == "Para one.\n\nPara two."
+    assert [(m["name"], m["base"], m["experiment"], m["folder"], m["summary"]) for m in cols[0]["models"]] == [
+        ("k0", "claw-dynamics", "tom/model_outputs/E1_apl", "E1_apl", "Of claw-dynamics."), ("k0_x", None, "tom/model_outputs/E1_apl", "E1_apl", "Fitted."),
+        ("f2", None, "tom/model_outputs/E2_gain", "E2_gain", None)]
+    c = lambda **kw: {"key": "k", "title": "T", "experiment": "a/E1", "models": [{"name": "m"}], **kw}  # noqa: E731
+    for doc, why in [("not JSON", "could not be read"), ([], "expected"), ({"collections": [c(key="-x")]}, "no key"),
+                     ({"collections": [c(), c()]}, "two collections are keyed k"), ({"collections": [c(models=[])]}, "k has no models"),
+                     ({"collections": [c(title=" ")]}, "k's title"), ({"collections": [c(models=[{"base": "b"}])]}, "k's model 1's name"),
+                     ({"collections": [c(experiment="a/../E1")]}, "not the path of a folder"), ({"collections": [c(experiment=None)]}, "experiment"),
+                     ({"collections": [c(models=[{"name": "m"}, {"name": "n", "experiment": "b/E1"}])]}, "two experiments named E1"),
+                     ({"collections": [c(models=[{"name": "m"}, {"name": "m", "experiment": "a/E1/"}])]}, "has m of a/E1 twice"),
+                     ({"collections": [c(models=[{"name": "m", "summary": 3}])]}, "summary is to be text")]:
+        collections(doc)
+        cols, err = model_data.collections_config()
+        assert cols == [] and why in err, (doc, err)
+    collections({"collections": [c(models=[{"name": "m"}, {"name": "m", "base": "b"}])]})
+    assert model_data.collections_config()[1] is None
+    monkeypatch.setattr(model_data, "COLLECTIONS", tmp_path / "none.json")
+    assert model_data.collections_config() == ([], None)
+
+
+def test_collections_shipped():
+    """The repository's collections are as they should be, each with a description and a summary of each model, of a few
+    sentences; E14's 16 models among them."""
+    cols, err = model_data.collections_config()
+    assert err is None and cols
+    for c in cols:
+        assert 20 < len(c["description"].split()) < 250, c["key"]
+        for m in c["models"]:
+            assert m["summary"] and 20 < len(m["summary"].split()) < 160, (c["key"], m["name"], m["base"])
+    e14 = next(c for c in cols if c["key"] == "E14_oracle_coresponders")
+    assert len(e14["models"]) == 16 and {m["experiment"] for m in e14["models"]} == {"Tom/claude_kc_remapping/data/model_outputs/E14_oracle_coresponders"}
+    assert sorted({m["base"] for m in e14["models"]}) == ["claw-dynamics", "claw-dynamics_coinc3"]
+
+
+def test_collections(main, outputs, odor_table, copies, collections, tmp_path):  # noqa: F811
+    """Collections of models: listed alone, as /api/models lists their models, read on tensor until imported, then as
+    imported (backed up), with how their files on tensor differ said; their runs opened and downloaded either way, by ids
+    that stay the same."""
+    from app import backup, config, matrix_download
+
+    sid = call(main.admin_models_add, body={"path": "tom/model_outputs"})[1]["id"]
+    status, out = call(main.models_collections)
+    assert status == 200 and out["error"] is None and [c["key"] for c in out["collections"]] == ["c1", "c2"]
+    c1, c2 = out["collections"]
+    assert (c1["title"], c1["description"], c1["imported_at"], c1["drift"]) == ("Two of E1", "Para one.\n\nPara two.", None, None)
+    assert [(m["ok"], m["imported"], m["model"], m["summary"]) for m in c1["models"]] == [
+        (True, False, 0, "Of claw-dynamics."), (True, False, 1, "Fitted."), (True, False, 2, None)]
+    assert [(m["ok"], m["error"]) for m in c2["models"]] == [(False, "no model nope in its params.csv")]
+    assert [(m["collection"], m["member"], m["experiment"]) for m in out["models"]] == [
+        ("c1", 0, "collection:c1/E1_apl"), ("c1", 1, "collection:c1/E1_apl"), ("c1", 2, "collection:c1/E2_gain")]
+    listed = call(main.models_list)[1]
+    mine = lambda m: {k: v for k, v in m.items() if k not in ("collection", "member", "runs", "experiment")}  # noqa: E731
+    assert mine(out["models"][0]) == mine(listed["models"][1]) and mine(out["models"][2]) == mine(listed["models"][4])
+    assert out["experiments"]["collection:c1/E1_apl"] == listed["experiments"][f"{sid}/E1_apl"]
+    run_id = "olfdb:collections/c1/E1_apl/claw-dynamics_sp0.05_k0_on_spike_counts.parquet"
+    assert [r["id"] for r in out["models"][0]["runs"]] == [run_id]
+    assert "wAPLKC" in out["columns"] and "n_kcs" not in out["columns"]
+    # read on tensor, until imported
+    status, run = call(main.models_run, params={"id": run_id})
+    assert status == 200 and run["file"] == "tom/model_outputs/E1_apl/claw-dynamics_sp0.05_k0_on_spike_counts.parquet" and run["imported"] is None
+    assert run["provenance"] == PROVENANCE and len(run["kcs"]["labels"]) == 6
+    fitted = "olfdb:collections/c1/E1_apl/claw_sp0.05_k0_x_on_spike_counts.parquet"
+    assert call(main.models_run, params={"id": fitted})[1]["fit_provenance"]["provenance"] == FIT
+    index, dest = odormeta.OdorIndex(main.db.list_odors()), tmp_path / "files.zip"
+    matrix_download.model_download(main.db, run_id, index, "files", dest, config.TENSOR_ROOT)
+    with zipfile.ZipFile(dest) as zf:
+        readme = zf.read("olfdb_model_E1_apl_claw-dynamics_sp0.05_k0_on_spike_counts/README.md").decode()
+    assert "of a model of the collection \"Two of E1\"" in readme and "as on tensor" in readme
+
+    # imported: its files copied, by experiment, and backed up
+    assert call(main.admin_models_collection_import, body={}, path_params={"key": "c2"}) == (404, {"error": "no model nope in the params.csv of tom/model_outputs/E1_apl"})
+    assert call(main.admin_models_collection_import, body={}, path_params={"key": "c3"})[0] == 404
+    status, r = call(main.admin_models_collection_import, body={}, path_params={"key": "c1"})
+    assert status == 200 and (r["key"], r["models"], r["files"]) == ("c1", 3, 8) and r["imported_at"]
+    copy = copies / "model_collections/c1"
+    assert sorted(p.relative_to(copy).as_posix() for p in copy.rglob("*") if p.is_file()) == [
+        "E1_apl/claw-dynamics_sp0.05_k0_on_spike_counts.parquet", "E1_apl/claw_sp0.05_k0_x_on_spike_counts.parquet", "E1_apl/params.csv",
+        "E1_apl/provenance.json", "E1_apl/provenance_k0_x.json", "E2_gain/f2_on_spike_counts.parquet", "E2_gain/params.csv", "E2_gain/provenance.json"]
+    assert "model_collections/c1/E1_apl/provenance_k0_x.json" in backup.data_files()
+    out = call(main.models_collections)[1]
+    c1 = out["collections"][0]
+    assert c1["imported_at"] and c1["drift"] == [] and [m["imported"] for m in c1["models"]] == [True, True, True]
+    assert [r["id"] for r in out["models"][0]["runs"]] == [run_id] and c1["models"][0]["kwargs"]["recorded"] == {"n_spikes_for_response": 2, "prat_claws": True}
+    status, run = call(main.models_run, params={"id": run_id})
+    assert status == 200 and run["imported"]["drift"] == [] and run["file"] == "tom/model_outputs/E1_apl/claw-dynamics_sp0.05_k0_on_spike_counts.parquet"
+    assert call(main.models_run, params={"id": fitted})[1]["fit_provenance"]["provenance"] == FIT
+    matrix_download.model_download(main.db, run_id, index, "files", dest, config.TENSOR_ROOT)
+    with zipfile.ZipFile(dest) as zf:
+        readme = zf.read("olfdb_model_E1_apl_claw-dynamics_sp0.05_k0_on_spike_counts/README.md").decode()
+    assert "olfdb's copy of the files of a model of the collection" in readme and "as imported" in readme
+    for bad in ("olfdb:collections/c1/E1_apl/params.csv", "olfdb:collections/c9/E1_apl/claw-dynamics_sp0.05_k0_on_spike_counts.parquet",
+                "olfdb:collections/c1/../c1/E1_apl/claw-dynamics_sp0.05_k0_on_spike_counts.parquet",
+                "olfdb:collections/c1/E1_apl/../E2_gain/f2_on_spike_counts.parquet", "olfdb:collections/c1/E1_apl/claw_sp0.05_k0_on_spike_counts.parquet",
+                "olfdb:collections/c2/E1_apl/claw-dynamics_sp0.05_k0_on_spike_counts.parquet", "olfdb:collections/c1"):
+        assert call(main.models_run, params={"id": bad})[0] == 404, bad
+
+    # its files on tensor changed: said once, and it still shown as imported
+    e1 = outputs / "E1_apl"
+    counts(4).to_parquet(e1 / "claw-dynamics_sp0.05_k0_on_spike_counts.parquet")
+    (e1 / "provenance.json").write_text(json.dumps({**PROVENANCE, "claw_thr": 71.0}))
+    df = pd.read_csv(e1 / "params.csv", dtype=str, keep_default_na=False)
+    df.loc[1, "seed"] = "5"
+    df.to_csv(e1 / "params.csv", index=False)
+    drift = ["k0 (base claw-dynamics)'s row of params.csv: seed", "provenance.json: claw_thr",
+             "claw-dynamics_sp0.05_k0_on_spike_counts.parquet: not as imported"]
+    assert call(main.models_collections)[1]["collections"][0]["drift"] == drift
+    status, run = call(main.models_run, params={"id": run_id})
+    assert status == 200 and run["imported"]["drift"] == drift and len(run["kcs"]["labels"]) == 6
+    # a model added to it since: read on tensor, until it is imported again
+    collections({"collections": [{**COLLECTIONS["collections"][0], "models": [*COLLECTIONS["collections"][0]["models"], {"name": "k0", "base": "claw"}]}]})
+    out = call(main.models_collections)[1]
+    assert [m["imported"] for m in out["collections"][0]["models"]] == [True, True, True, False]
+    later = "olfdb:collections/c1/E1_apl/claw_sp0.05_k0_on_spike_counts.parquet"
+    assert later in [r["id"] for r in out["models"][3]["runs"]]
+    status, run = call(main.models_run, params={"id": later})
+    assert status == 200 and run["imported"] is None
+    # imported again: as on tensor now
+    assert call(main.admin_models_collection_import, body={}, path_params={"key": "c1"})[1]["models"] == 4
+    out = call(main.models_collections)[1]
+    assert out["collections"][0]["drift"] == [] and all(m["imported"] for m in out["collections"][0]["models"])
+    assert len(call(main.models_run, params={"id": run_id})[1]["kcs"]["labels"]) == 4
+    assert call(main.models_run, params={"id": later})[1]["imported"]["drift"] == []
+    assert sorted(p.name for p in copies.joinpath("model_collections").iterdir()) == ["c1"]  # (no partial nor old copy left)
+    # the file not as it should be: said, and nothing listed
+    collections("{")
+    out = call(main.models_collections)[1]
+    assert out["collections"] == [] and out["models"] == [] and "could not be read" in out["error"]
+    assert call(main.admin_models_collection_import, body={}, path_params={"key": "c1"})[0] == 404
 
 
 MB_MODEL = """

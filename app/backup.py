@@ -60,7 +60,8 @@ ALSO_KEPT = ("predictions/*/*_pred-edited*",)
 def _kept() -> list[Path]:
     """The folders and files of the data folder a backup copies, besides the database."""
     return [config.DATA_DIR / p.name for p in (config.DATASETS_DIR, config.REFERENCE_CACHE_DIR, config.METACYC_DIR,
-                                               config.LOTUS_DIR, config.MODEL_BASELINES_DIR, config.DELETED_DIR, config.ADMIN_FILE)] \
+                                               config.LOTUS_DIR, config.MODEL_BASELINES_DIR, config.MODEL_COLLECTIONS_DIR,
+                                               config.DELETED_DIR, config.ADMIN_FILE)] \
         + [config.DATA_DIR / FITS]
 
 

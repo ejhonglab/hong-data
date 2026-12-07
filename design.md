@@ -900,6 +900,25 @@ between the frontend and the server. Using the app is described in
   taken: *Import again…* in the Admin tab takes tensor's files in place of the copy (the
   backups made before keep the old one). Files rather than BLOBs in the database, as for
   datasets: the code reading runs takes them as they are, by path.
+- **Collections of models are named groups kept in the repository, apart from the baselines**
+  (`app/model_collections.json`, `model_data.collection_listing`, shown in the Models tab after
+  the baselines and their run tool, before every model): a group is a key, a title, a
+  description of what it tested and found, an experiment's folder on tensor and its models (by
+  tag or variant and base, with a summary each). In the repository rather than the database
+  with an Admin control, because the texts are written with the models (as
+  `baseline_summaries.json`), a group of a dozen models with a paragraph each is edited more
+  easily as a file than as a form, and every site gets them by deploying. Apart from the
+  baselines because a baseline is one model others are measured against, run on datasets
+  by the model worker, where a group is an experiment's models shown together; mixing them
+  would put 16 more models in the baselines' table and run picker. The machinery is the
+  baselines': a group's table is drawn by the same code (`models.js` `_pinnedTable`), its
+  models' fit_mb_model kwargs found when imported (`model_data.model_kwargs`), its files
+  imported as a baseline's are (`_model_files`, `_copy_in`: all of the group or nothing,
+  into `data/model_collections/<key>/<experiment folder>/`, recorded in `model_collections`),
+  and their drift from tensor told as a baseline's (`_drift`). Its runs' ids
+  (`olfdb:collections/<key>/<experiment folder>/<file>`) are read from the copy once imported
+  and on tensor before, so they stay the same, and need no folder of model data added: they
+  are shown even when the listing of every model cannot be read.
 - **A spike count file is matched to a model by name**, as the archive names them
   (`[<base>_sp<rate>_]<tag>_<condition>_spike_counts.parquet`, with no separator between
   the parts but `_`, which tags have too): the model whose tag (or variant) is in it as
@@ -2211,6 +2230,8 @@ app/unmix.py       its option unmix: neighbouring ROIs' signals unmixed (footpri
 app/model_data.py  model data for the Models tab: folders of model outputs on tensor, scanned into a table of
                    models (params.csv rows, provenance.json keys), their spike count files matched, a run read
 app/baseline_summaries.json  how each baseline model was made, a few sentences each (model_data.baseline_summary)
+app/model_collections.json  the collections of models shown in the Models tab: each a title, description, experiment
+                   and its models with a summary each (model_data.collections_config)
 scripts/make_baseline_models.py  the reference baseline models (the bouton base and its controls) made with pyolfsysm,
                    laid out as the KC-remapping archive, and chosen as baselines on a site
 app/metadata.py    form model (pydantic) and README.md generation
@@ -2286,6 +2307,7 @@ estimated Henry's law constants, by CID and property, apart from the odor table'
 the odor sheet's link, panels shown renamed), `reference_datasets` (reference datasets added there),
 `model_sources` (folders of model data added there, by their path on tensor, with their lists of parameters and of spike count files that are not models),
 `model_baselines` (models chosen there to show first, by their experiment's folder on tensor, name, base and row; when their files were imported, and their sizes, times and SHA-256),
+`model_collections` (the collections of `app/model_collections.json` imported there, by key: when, each file's size, time and SHA-256, each model's files, and their fit_mb_model kwargs),
 `model_runs` (baseline models run on datasets: who asked, its baseline and how it is run, datasets, panels and tuning, its progress and result), `fits`
 (fits of al-diag-seg models), `predictions` (glomerulus ROIs their models predicted for flies), `extractions`
 (signals of flies' ROIs extracted from their movies) and
@@ -2296,7 +2318,8 @@ the odor sheet's link, panels shown renamed), `reference_datasets` (reference da
 `odor_yaml/*.yaml` and the `Experiment.xml`. Also
 under `data/`: `admin.json` (the folders set in the Admin tab), `deleted/<id>/` (the
 folders of datasets deleted in the Admin tab), `references/<id>/` (reference datasets
-added there, as read), `fits/<id>/`, `predictions/<id>/` and `extractions/<id>/` (what each of those made:
+added there, as read), `model_baselines/<id>/` and `model_collections/<key>/` (the files of baseline models and of
+collections of models, as imported), `fits/<id>/`, `predictions/<id>/` and `extractions/<id>/` (what each of those made:
 `fits.py`, `predictions.py` and `extract.py` say what), `staging/`, `exports/`,
 `odor_previews/` (parsed sheets awaiting confirmation), `tmp/`
 (temporary files, such as uploads being received) and `chemutils_cache.sqlite`
@@ -2519,10 +2542,16 @@ GET    /api/models/baselines                the models chosen as baselines, as /
                                             their files on tensor differ: "drift"), else read on tensor;
                                             each with "summary": how its model was made (or null); "details":
                                             app/baseline_details.md as HTML (or null)
+GET    /api/models/collections              the collections of app/model_collections.json, each with its
+                                            models (whether each is found, why not; its summary and kwargs)
+                                            and its copy (when imported, "drift"), and their models as
+                                            /api/models has them (runs olfdb:collections/<key>/<folder>/<file>);
+                                            "error": what is wrong with the file (or null)
 GET    /api/models/run?id=<path on tensor>  a run's spike counts: KCs (labels, types) × odors (matched to
                                             the odor table), float32 base64, and its provenance.json; of a
                                             baseline's copy (id olfdb:baselines/<id>/<file>), with
-                                            "imported": {"at", "drift"}
+                                            "imported": {"at", "drift"}; of a collection's model (id
+                                            olfdb:collections/...), "imported" if read from its copy
 POST   /api/models/run/download             {"id", "format": "files" | "wide", "rows", "cols", "transpose"}
                                             → its files (zip) or its spike counts as shown (CSV), see
                                             matrix_download.py
@@ -2668,6 +2697,8 @@ POST   /api/admin/models/baselines          {"experiment" (as /api/models keys i
 POST   /api/admin/models/baselines/{id}/import  its files imported again from tensor, in place of its
                                             copy (404 if its model is not there any more)
 DELETE /api/admin/models/baselines/{id}     a model no longer a baseline (its copy moved to data/deleted/)
+POST   /api/admin/models/collections/{key}/import  a collection's files imported from tensor, in place of any
+                                            copy (all or none: 404 if one of its models is not there)
 GET    /api/admin/metacyc                   MetaCyc imported here: what an upload is to have (each
                                             role's files and what it is, and how they are found:
                                             "how"), the import under way or the last ({"running",

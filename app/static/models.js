@@ -1,21 +1,24 @@
 // The Models tab (model_data.py): the models chosen as baselines in the Admin tab first, in a table
-// of their own (quick to load: only their experiments' folders are read), then every model of the
+// of their own (quick to load: only their experiments' folders are read), then the collections of models
+// (app/model_collections.json), each in a table as the baselines' (as quick), then every model of the
 // folders of model data added there, by its parameters, in a table sorted by any of them, whose
 // rows and columns are drawn as they come into view (hundreds of models by hundreds of
 // parameters, the archive's, would be a million cells); and a model run opened below them, its KCs' spike counts
 // to odors in a viewer (KCs that never spike left out, unless chosen), to compare with datasets
 // in the Compare tab.
 
-const KEY = 'olfdb.models'; // {hideSameAll, hideSameBase, allKeys, sort: {col, dir}}: kept in this browser
+const KEY = 'olfdb.models'; // {hideSameAll, hideSameBase, hideSameColl, allKeys, sort: {col, dir}}: kept in this browser
 const EXP = ':experiment'; // the column of a model's experiment (its folder), before its parameters
 const ROW_H = 29; // a row's height (px) until it has been drawn, with its runs on one line
 const OVERSCAN = 20; // rows drawn above and below those in view
 const COL_OVERSCAN = 8; // columns drawn left and right of those in view
-// the starts of the ids of runs not on tensor: a baseline's imported copy, a baseline run on datasets (model_data.py's)
+// the starts of the ids of runs not on tensor: a baseline's imported copy, a baseline run on datasets, a collection's
+// model (its copy, or on tensor) (model_data.py's)
 const BASELINE_RUN = 'olfdb:baselines/';
 const JOB_RUN = 'olfdb:runs/';
+const COLLECTION_RUN = 'olfdb:collections/';
 const MAX_CH = 26; // a column's width at most (characters): longer values are cut short (all of them on hover)
-// the baselines' table: what is not shown of their params.csv (what made the files, their names, the duplicates of
+// the baselines' table (and the collections'): what is not shown of their params.csv (what made the files, their names, the duplicates of
 // base_kwargs_json's kwargs, what was counted of the model's responses or size, not of what it does, and thr_factor,
 // fixed_thr over the base's)
 const BASE_HIDDEN = new Set(['generated', 'source_table', 'tag', 'variant', 'base_kwargs_json', 'rate_on', 'rate_off', 'n_kcs', 'n_glomeruli',
@@ -81,6 +84,7 @@ export class ModelsPage {
     this.h = h;
     this.data = null; // as from /api/models
     this.base = null; // as from /api/models/baselines
+    this.coll = null; // as from /api/models/collections
     this.jobs = null; // the models of baseline runs on datasets, done (model_runs.js: /api/models/runs' view), listed as base's
     this.loadedAt = 0;
     this._loading = null; // the load under way
@@ -90,13 +94,12 @@ export class ModelsPage {
     this.openId = null; // the run opened (its row marked in the tables), shown once loaded
     this._seq = 0;
     this.summaryOf = null; // the baseline (id) whose summary is shown below their table
-    this._kwargs = new Map(); // baseline id -> its fit_mb_model kwargs (model_data.model_kwargs), of the baselines' table
-    this._nameW = null; // the width (px) the baselines' names' column was dragged to (none: at most 18em)
+    this.collSummaryOf = null; // the collection's model (`${its key}|${its index in its models}`) whose summary is shown below its table
     this.viewer = null;
     // (hideSame* ticked unless unticked: an older hideSame, unticked by default then, is not taken)
     const kept = h.LS.get(KEY, {});
     delete kept.hideSame;
-    this.o = { hideSameAll: true, hideSameBase: true, allKeys: false, sort: { col: null, dir: 1 }, ...kept };
+    this.o = { hideSameAll: true, hideSameBase: true, hideSameColl: true, allKeys: false, sort: { col: null, dir: 1 }, ...kept };
     this.find = ''; // what the rows shown have, as typed
     this.heights = new Map(); // a model's row height as drawn (px), by its index in data.models
     this.widths = new Map(); // a column's width (characters), of data
@@ -152,10 +155,14 @@ export class ModelsPage {
     h.wireMenu($('#model-download'), ({ format }) => this._download(format));
   }
 
-  _save() { const o = this.o; this.h.LS.set(KEY, { hideSameAll: o.hideSameAll, hideSameBase: o.hideSameBase, allKeys: o.allKeys, sort: o.sort }); }
+  _save() {
+    const o = this.o;
+    this.h.LS.set(KEY, { hideSameAll: o.hideSameAll, hideSameBase: o.hideSameBase, hideSameColl: o.hideSameColl, allKeys: o.allKeys, sort: o.sort });
+  }
 
-  // after folders of model data, or baselines, were added, changed or deleted (Admin tab): read again when next shown
-  invalidate() { this.data = null; this.base = null; this.runs.clear(); this.shown.clear(); }
+  // after folders of model data, or baselines, were added, changed or deleted, or a collection imported (Admin tab): read
+  // again when next shown
+  invalidate() { this.data = null; this.base = null; this.coll = null; this.runs.clear(); this.shown.clear(); }
 
   // the tab opened with no run: none shown
   close() {
@@ -168,21 +175,22 @@ export class ModelsPage {
 
   // the tab shown (`id`: a run to open, or none), from another tab (`entering`) or within it (a run's button, a link
   // to one). Only entering it reads the folders again (`load`): a run opened within the tab is shown at once. Each
-  // run waits only for the listing it is in: a baseline's (BASELINE_RUN) or a run on datasets' (JOB_RUN, `runs`:
-  // model_runs.js's) not for every model's, which reads tensor (seconds).
+  // run waits only for the listing it is in: a baseline's (BASELINE_RUN), a collection's (COLLECTION_RUN) or a run on
+  // datasets' (JOB_RUN, `runs`: model_runs.js's) not for every model's, which reads tensor (seconds).
   async route(id, entering, runs) {
     const all = entering || !this.data ? this.load() : Promise.resolve();
     const jobs = entering || !this.jobs ? runs.load() : Promise.resolve();
     if (!id) { await Promise.all([all, jobs]); this.close(); return; }
     const seq = ++this._seq;
     if (id.startsWith(BASELINE_RUN)) await (this._baseLoading || all);
+    else if (id.startsWith(COLLECTION_RUN)) await (this._collLoading || all);
     else if (id.startsWith(JOB_RUN)) await jobs;
     else await Promise.all([all, jobs]);
     if (seq === this._seq) this.show(id);
   }
 
   // each time the tab is opened (models may have been added to the folders since), but not
-  // again within a few seconds; the baselines shown as soon as they come (`_baseLoading`)
+  // again within a few seconds; the baselines and the collections shown as soon as they come (`_baseLoading`, `_collLoading`)
   load() {
     if (this.data && Date.now() - this.loadedAt < 10e3) return Promise.resolve();
     if (!this._loading) this._loading = this._load().finally(() => { this._loading = null; });
@@ -193,7 +201,7 @@ export class ModelsPage {
     const { $, api, msgBox, esc } = this.h, t0 = Date.now(), what = $('#models-loading-what');
     const tell = () => {
       const s = Math.round((Date.now() - t0) / 1000);
-      what.textContent = `Reading the folders of model data on tensor${this.base ? ' for every model' : ''}…${s >= 2 ? ` ${s} s` : ''}`;
+      what.textContent = `Reading the folders of model data on tensor${this.base && this.coll ? ' for every model' : ''}…${s >= 2 ? ` ${s} s` : ''}`;
     };
     $('#models-loading').hidden = false;
     tell();
@@ -201,6 +209,9 @@ export class ModelsPage {
     const base = this._baseLoading = api('/api/models/baselines').then((b) => { this.base = b; this.renderBase(); tell(); }, (e) => {
       $('#models-base-step').hidden = false;
       $('#models-base-status').replaceChildren(msgBox('error', `Could not load the baseline models: ${esc(e.message)}`));
+    });
+    const coll = this._collLoading = api('/api/models/collections').then((c) => { this.coll = c; this.renderCollections(); tell(); }, (e) => {
+      $('#models-collections').replaceChildren(msgBox('error', `Could not load the collections of models: ${esc(e.message)}`));
     });
     try {
       const data = await api('/api/models');
@@ -212,7 +223,7 @@ export class ModelsPage {
     } catch (e) {
       $('#models-status').replaceChildren(msgBox('error', `Could not load the models: ${esc(e.message)}`));
     }
-    await base;
+    await Promise.all([base, coll]);
     clearInterval(timer);
     $('#models-loading').hidden = true;
   }
@@ -295,12 +306,13 @@ export class ModelsPage {
     }).join('');
   }
 
-  // a baseline's own value of a parameter: its params.csv row's (or provenance.json's of it alone), else the
-  // fit_mb_model kwarg its files record (model_data.model_kwargs); not its experiment's of all its models
+  // a baseline's (or a collection's model's) own value of a parameter: its params.csv row's (or provenance.json's of it
+  // alone), else the fit_mb_model kwarg its files record (model_data.model_kwargs: b._kw's, `_pinnedTable`); not its
+  // experiment's of all its models
   _baseOwn(b, m, c) {
     const v = b.experiments[m.experiment].paramSet.has(c) ? m.params[c] : m.own?.[c];
     if (v != null) return v;
-    const kw = this._kwargs.get(m.baseline);
+    const kw = b._kw.get(m);
     return kw?.recorded && c in kw.recorded ? kw.recorded[c] : null;
   }
 
@@ -320,7 +332,7 @@ export class ModelsPage {
       if (v == null && to === c && this._sameAs(b, m, d)) v = this._baseOwn(b, m, d);
     }
     if (v != null) return { v };
-    const kw = this._kwargs.get(m.baseline);
+    const kw = b._kw.get(m);
     if (kw?.defaults && c in kw.defaults && !TUNED.includes(c)) return { v: kw.defaults[c] ?? NONE_IS[c] ?? null, dflt: true, kw };
     return { v: null };
   }
@@ -337,14 +349,14 @@ export class ModelsPage {
   _baseCell(b, m, c) {
     const { esc } = this.h;
     if (c === EXP) {
-      const name = m.params.variant ?? m.params.tag ?? `row ${m.row + 1}`;
+      const name = b._names?.get(m) ?? m.params.variant ?? m.params.tag ?? `row ${m.row + 1}`;
       return `<td class="model-name"><button type="button" class="linkish" data-exp="${esc(m.experiment)}"
         title="${esc(`${name}: show ${this._value(b, m, EXP)}'s provenance.json (what made its models)`)}">${esc(name)}</button></td>`;
     }
     const x = c in SAME_AS ? { v: this._baseOwn(b, m, c) } : this._baseValue(b, m, c);
     if (x.na) return `<td class="model-na" title="${esc(`${c}: no effect on this model: ${x.na}`)}">–</td>`;
-    const kw = this._kwargs.get(m.baseline);
-    if (x.v == null && kw?.defaults && !(c in kw.defaults) && [...this._kwargs.values()].some((k) => k?.defaults && c in k.defaults)) {
+    const kw = b._kw.get(m);
+    if (x.v == null && kw?.defaults && !(c in kw.defaults) && b._kwAll.some((k) => k?.defaults && c in k.defaults)) {
       return `<td title="${esc(`${c}: not a fit_mb_model kwarg at ${kw.source.replace(/@(\w{7})\w*/, '@$1')}, which made it (not an option yet)`)}"></td>`;
     }
     if (!x.dflt) return this._valueCell(c, x.v);
@@ -353,10 +365,7 @@ export class ModelsPage {
     return this._valueCell(c, x.v ?? 'None', 'model-default', `${none}, fit_mb_model's default (${at}), as its files do not set it${x.kw.note ? `. ${x.kw.note}` : ''}`);
   }
 
-  // the baselines' table: their params.csv's parameters (but those of BASE_HIDDEN, and those the same as another, SAME_AS,
-  // where they are), and the fit_mb_model kwargs any of them records; first what each model is, then those tuned, then
-  // how they were fitted, under a row naming those two groups; as chosen, only those that differ between them (of
-  // those that have them)
+  // the baselines' table (`_pinnedTable`), with what is wrong with any, and how they were made at length (Model details)
   renderBase() {
     const { $, esc, msgBox } = this.h, b = this.base;
     if (!b) return;
@@ -371,33 +380,15 @@ export class ModelsPage {
         into olfdb, so not backed up (<a href="#admin">Admin tab</a>: Import).`)));
     $('#models-base-count').textContent = b.models.length > 1 ? `${b.models.length}` : '';
     if (!b.models.length) { $('#models-base-table').replaceChildren(); return; }
-    this._kwargs = new Map(b.baselines.map((x) => [x.id, x.kwargs]));
-    const recorded = b.baselines.flatMap((x) => Object.keys(x.kwargs?.recorded ?? {}));
-    const all = [...new Set([...b.columns.filter((c) => b.paramCols.has(c)), ...recorded])].filter((c) => !BASE_HIDDEN.has(c) && !c.includes('->'))
-      .filter((c) => !(c in SAME_AS) || this._ownColumn(b, c))
-      .filter((c) => b.models.some((m) => this._baseValue(b, m, c).v != null))
-      .filter((c) => !this.o.hideSameBase || this._differ(b, b.models, c, (m) => {
-        const v = c in SAME_AS ? this._baseOwn(b, m, c) : this._baseValue(b, m, c).v;
-        return v == null || typeof v !== 'object' ? v : JSON.stringify(v);
-      }));
-    const groups = [['', all.filter((c) => !TUNED.includes(c) && !FIT_SETTINGS.includes(c))],
-      ['Tuned', TUNED.filter((c) => all.includes(c)), 'Set by tuning: fit_mb_model\'s (the threshold to twice the target response rate, then the APL weights, together, to the target), or a fit\'s (E10_joint_fit\'s Nelder-Mead)'],
-      ['How it was fitted', FIT_SETTINGS.filter((c) => all.includes(c)), 'What the tuning or fit aimed at, started from, and its bounds and method: not the model itself']]
-      .filter(([, cs]) => cs.length);
-    const params = groups.flatMap(([, cs]) => cs), cols = [EXP, ...params];
     const byId = new Map(b.baselines.map((x) => [x.id, x]));
+    b._kw = new Map(b.models.map((m) => [m, byId.get(m.baseline)?.kwargs]));
+    b._kwAll = b.baselines.map((x) => x.kwargs);
     const lead = (m) => {
       const x = byId.get(m.baseline), on = x && this.summaryOf === x.id;
       return `<td class="model-summary">${x?.summary ? `<button type="button" class="btn small${on ? ' primary' : ''}" data-summary="${x.id}"
         aria-expanded="${on}" title="How ${esc(x.name ?? 'this model')} was made">Summary</button>` : '<span class="muted small" title="No summary of it is kept">none</span>'}</td>`;
     };
-    const grouped = groups.map(([g, cs, what]) => `<th colspan="${cs.length}" class="models-group${g ? ' named' : ''}"${what ? ` title="${esc(what)}"` : ''}>${g ? `<span class="th-plain">${esc(g)}</span>` : ''}</th>`).join('');
-    $('#models-base-table').innerHTML = `<table class="odor-table models-table"><thead>
-      <tr><th rowspan="2" class="b-summary">Summary</th><th rowspan="2" class="b-open">Open</th>
-        <th rowspan="2" class="b-name" title="Its variant: click one for its experiment's provenance.json"><span class="th-plain">Name</span></th>${grouped}</tr>
-      <tr>${this._head(params, false, b.glossary)}</tr></thead>
-      <tbody>${b.models.map((m) => this._row(b, m, cols, null, 0, cols.length - 1, lead(m), (c) => this._baseCell(b, m, c))).join('')}</tbody></table>`;
-    this._layoutBase();
+    this._pinnedTable(b, $('#models-base-table'), this.o.hideSameBase, lead);
     this._showSummary();
     const det = $('#models-base-details');
     det.hidden = !b.details;
@@ -408,16 +399,47 @@ export class ModelsPage {
     }
   }
 
-  // the baselines' table as drawn: its names kept in view right after the runs (however wide those are), a line before
-  // each group of parameters but the first, down through every row, and, when some names are cut short, a grip on the
-  // names' right edge to drag it wider or narrower (double-click: as wide as the longest name)
-  _layoutBase() {
-    const wrap = this.h.$('#models-base-table'), table = wrap.querySelector('table');
+  // a table of models of their own (the baselines', or a collection's: `b`, a listing as /api/models/baselines', with
+  // b._kw, each model's fit_mb_model kwargs (model_data.model_kwargs), b._kwAll, those of all of them, and b._names, the
+  // models' names if not their variant or tag), in `wrap`: their params.csv's parameters (but those of BASE_HIDDEN, and
+  // those the same as another, SAME_AS, where they are), and the fit_mb_model kwargs any of them records; first what each
+  // model is, then those tuned, then how they were fitted, under a row naming those two groups; if `hideSame`, only those
+  // that differ between them (of those that have them). lead(m): its first cell's HTML (its Summary button)
+  _pinnedTable(b, wrap, hideSame, lead) {
+    const { esc } = this.h;
+    const recorded = b._kwAll.flatMap((k) => Object.keys(k?.recorded ?? {}));
+    const all = [...new Set([...b.columns.filter((c) => b.paramCols.has(c)), ...recorded])].filter((c) => !BASE_HIDDEN.has(c) && !c.includes('->'))
+      .filter((c) => !(c in SAME_AS) || this._ownColumn(b, c))
+      .filter((c) => b.models.some((m) => this._baseValue(b, m, c).v != null))
+      .filter((c) => !hideSame || this._differ(b, b.models, c, (m) => {
+        const v = c in SAME_AS ? this._baseOwn(b, m, c) : this._baseValue(b, m, c).v;
+        return v == null || typeof v !== 'object' ? v : JSON.stringify(v);
+      }));
+    const groups = [['', all.filter((c) => !TUNED.includes(c) && !FIT_SETTINGS.includes(c))],
+      ['Tuned', TUNED.filter((c) => all.includes(c)), 'Set by tuning: fit_mb_model\'s (the threshold to twice the target response rate, then the APL weights, together, to the target), or a fit\'s (E10_joint_fit\'s Nelder-Mead)'],
+      ['How it was fitted', FIT_SETTINGS.filter((c) => all.includes(c)), 'What the tuning or fit aimed at, started from, and its bounds and method: not the model itself']]
+      .filter(([, cs]) => cs.length);
+    const params = groups.flatMap(([, cs]) => cs), cols = [EXP, ...params];
+    const grouped = groups.map(([g, cs, what]) => `<th colspan="${cs.length}" class="models-group${g ? ' named' : ''}"${what ? ` title="${esc(what)}"` : ''}>${g ? `<span class="th-plain">${esc(g)}</span>` : ''}</th>`).join('');
+    wrap.innerHTML = `<table class="odor-table models-table"><thead>
+      <tr><th rowspan="2" class="b-summary">Summary</th><th rowspan="2" class="b-open">Open</th>
+        <th rowspan="2" class="b-name" title="Its variant: click one for its experiment's provenance.json"><span class="th-plain">Name</span></th>${grouped}</tr>
+      <tr>${this._head(params, false, b.glossary)}</tr></thead>
+      <tbody>${b.models.map((m) => this._row(b, m, cols, null, 0, cols.length - 1, lead(m), (c) => this._baseCell(b, m, c))).join('')}</tbody></table>`;
+    this._layoutPinned(wrap);
+  }
+
+  // a table of `_pinnedTable`'s as drawn: its names kept in view right after the runs (however wide those are), a line
+  // before each group of parameters but the first, down through every row, and, when some names are cut short, a grip on
+  // the names' right edge to drag it wider or narrower (double-click: as wide as the longest name; wrap._nameW the width
+  // dragged to, none: at most 18em)
+  _layoutPinned(wrap) {
+    const table = wrap.querySelector('table');
     if (!table) return;
-    if (!this._baseSeen) {
+    if (!wrap._seen) {
       // (laid out again once shown: a hidden tab's table has no widths)
-      this._baseSeen = new ResizeObserver(() => { if (wrap.offsetWidth) this._layoutBase(); });
-      this._baseSeen.observe(wrap);
+      wrap._seen = new ResizeObserver(() => { if (wrap.offsetWidth) this._layoutPinned(wrap); });
+      wrap._seen.observe(wrap);
     }
     const [r1, r2] = table.tHead.rows, groups = [...r1.cells].slice(3);
     let at = 0;
@@ -435,13 +457,13 @@ export class ModelsPage {
     const pad = names.length ? names[0].offsetWidth - names[0].clientWidth + parseFloat(getComputedStyle(names[0]).paddingLeft) * 2 : 0;
     const longest = Math.ceil(Math.max(0, ...names.map((td) => td.firstElementChild?.scrollWidth ?? 0)) + pad);
     const set = (w) => {
-      this._nameW = w;
+      wrap._nameW = w;
       table.style.setProperty('--b-name-min', w == null ? '' : `${w}px`);
       table.style.setProperty('--b-name-w', w == null ? '' : `${w}px`);
     };
-    set(this._nameW == null ? null : Math.min(this._nameW, longest));
+    set(wrap._nameW == null ? null : Math.min(wrap._nameW, longest));
     let grip = th.querySelector('.col-grip');
-    if (longest <= th.offsetWidth + 1 && this._nameW == null) { grip?.remove(); return; }
+    if (longest <= th.offsetWidth + 1 && wrap._nameW == null) { grip?.remove(); return; }
     if (grip) return;
     grip = document.createElement('span');
     grip.className = 'col-grip';
@@ -467,6 +489,92 @@ export class ModelsPage {
     if (!x) { box.replaceChildren(); return; }
     box.innerHTML = `<h3><code>${esc(x.name ?? `row ${x.row + 1}`)}</code> <span class="muted small">of <code>${esc(x.experiment)}</code></span></h3>`
       + x.summary.split(/\n\s*\n/).map((t) => `<p>${esc(t.trim())}</p>`).join('');
+  }
+
+  // the collections of models (app/model_collections.json), each in a box of its own (made once for each collection,
+  // before the anchor #models-collections, which says what is wrong with that file), with its description, what is wrong
+  // with any of its models, and its table (`_pinnedTable`)
+  renderCollections() {
+    const { $, esc, msgBox } = this.h, C = this.coll, anchor = $('#models-collections');
+    if (!C) return;
+    prep(C);
+    anchor.replaceChildren(...(C.error ? [msgBox('error', `The collections of models are not shown: ${esc(C.error)}.`)] : []));
+    const keys = C.collections.map((c) => c.key).join('\n');
+    if (anchor.dataset.keys !== keys) {
+      document.querySelectorAll('.models-coll-step').forEach((s) => s.remove());
+      for (const c of C.collections) anchor.before(this._collectionStep(c));
+      anchor.dataset.keys = keys;
+    }
+    for (const c of C.collections) {
+      const step = document.querySelector(`.models-coll-step[data-coll="${CSS.escape(c.key)}"]`);
+      const ok = c.models.filter((x) => x.ok), when = c.imported_at && esc(this.h.fmtWhen(c.imported_at));
+      const named = (x) => `<code>${esc(x.name)}</code>${x.base != null ? ` (base <code>${esc(x.base)}</code>)` : ''} of <code>${esc(x.experiment)}</code>`;
+      const later = ok.filter((x) => !x.imported).length;
+      step.querySelector('.models-coll-count').textContent = ok.length > 1 ? `${ok.length}` : '';
+      step.querySelector('.models-coll-status').replaceChildren(
+        ...c.models.filter((x) => !x.ok).map((x) => msgBox('warn', `${named(x)} is not shown: ${esc(x.error)}.`)),
+        ...(!c.imported_at ? [msgBox('info', `Its models are read on tensor: their files are not imported into olfdb, so not backed up
+          (<a href="#admin">Admin tab</a>, under <i>Model collections</i>: Import).`)] : []),
+        ...(c.drift?.length ? [msgBox('warn', `Shown as imported into olfdb (${when}). Its files on tensor differ since: ${esc(c.drift.join('; '))}.
+          To show them instead, import it again in the <a href="#admin">Admin tab</a>.`)] : []),
+        ...(c.imported_at && later ? [msgBox('info', `${later} of its models ${later === 1 ? 'is' : 'are'} read on tensor (added to it since it was
+          imported, ${when}): import it again in the <a href="#admin">Admin tab</a> for ${later === 1 ? 'it' : 'them'} to be backed up.`)] : []));
+      step.querySelector('.models-coll-hide-same').checked = !!this.o.hideSameColl;
+      const wrap = step.querySelector('.models-coll-table');
+      if (!ok.length) { wrap.replaceChildren(); continue; }
+      const v = { experiments: C.experiments, columns: C.columns, glossary: C.glossary, paramCols: C.paramCols, models: ok.map((x) => C.models[x.model]) };
+      v._kw = new Map(ok.map((x) => [C.models[x.model], x.kwargs]));
+      v._kwAll = ok.map((x) => x.kwargs);
+      v._names = new Map(ok.map((x) => [C.models[x.model], x.base != null ? `${x.name} · ${x.base}` : x.name]));
+      const lead = (m) => {
+        const x = c.models[m.member], k = `${c.key}|${m.member}`, on = this.collSummaryOf === k;
+        return `<td class="model-summary">${x.summary ? `<button type="button" class="btn small${on ? ' primary' : ''}" data-csummary="${esc(k)}"
+          aria-expanded="${on}" title="What ${esc(x.name)} is">Summary</button>` : '<span class="muted small" title="No summary of it is kept">none</span>'}</td>`;
+      };
+      this._pinnedTable(v, wrap, this.o.hideSameColl, lead);
+      const [key, i] = (this.collSummaryOf ?? '').split('|'), x = key === c.key ? c.models[+i] : null;
+      const box = step.querySelector('.models-coll-summary');
+      box.hidden = !x?.summary;
+      box.innerHTML = x?.summary ? `<h3><code>${esc(x.name)}</code> <span class="muted small">${x.base != null ? `(base <code>${esc(x.base)}</code>) ` : ''}of
+        <code>${esc(x.experiment)}</code></span></h3>${x.summary.split(/\n\s*\n/).map((t) => `<p>${esc(t.trim())}</p>`).join('')}` : '';
+    }
+  }
+
+  // a collection's box (`renderCollections` fills it)
+  _collectionStep(c) {
+    const { esc } = this.h, step = document.createElement('div');
+    step.className = 'step models-coll-step';
+    step.dataset.coll = c.key;
+    step.innerHTML = `<div class="step-head"><h2>${esc(c.title)} <span class="muted models-coll-count"></span></h2></div>
+      ${c.description ? `<div class="models-coll-desc">${c.description.split(/\n\s*\n/).map((t) => `<p>${esc(t.trim())}</p>`).join('')}</div>` : ''}
+      <p class="muted small">A collection of models (kept in <code>app/model_collections.json</code>), its parameters shown as the baseline
+        models' above: one left out is <i>in grey</i>, <code>fit_mb_model</code>'s default at the commit that made the model (hover over it for
+        which); a dash, one with no effect on that model. <i>Summary</i> says what each model is; its name opens its experiment's
+        <code>provenance.json</code>. Its models are also in the table of every model, as on tensor.</p>
+      <div class="models-coll-status"></div>
+      <div class="actions models-tools">
+        <label class="check"><input type="checkbox" class="models-coll-hide-same" checked> Hide parameters the same for every model that has them</label>
+      </div>
+      <div class="models-table-wrap models-base-wrap models-coll-table"></div>
+      <div class="models-base-summary models-coll-summary" aria-live="polite" hidden></div>`;
+    step.querySelector('.models-coll-hide-same').addEventListener('change', (e) => {
+      this.o.hideSameColl = e.target.checked;
+      this._save();
+      this.renderCollections();
+    });
+    step.querySelector('.models-coll-table').addEventListener('click', (e) => {
+      const sum = e.target.closest('[data-csummary]');
+      if (sum) {
+        this.collSummaryOf = this.collSummaryOf === sum.dataset.csummary ? null : sum.dataset.csummary;
+        this.renderCollections();
+        return;
+      }
+      const b = e.target.closest('[data-run]');
+      if (b) location.hash = `#models/${encodeURIComponent(b.dataset.run)}`;
+      const x = e.target.closest('[data-exp]');
+      if (x) { this._place(this.h.$('#models-exp'), step); this.showExperiment(this.coll, x.dataset.exp); }
+    });
+    return step;
   }
 
   // a column's width in characters: its name's, or its longest value's, up to MAX_CH (each value
@@ -586,6 +694,7 @@ export class ModelsPage {
   _mark() {
     if (this.view) this._draw(true);
     this.renderBase();
+    this.renderCollections();
   }
 
   // an experiment's provenance.json, shown once (its keys, but those of one of its models alone,
@@ -623,9 +732,10 @@ export class ModelsPage {
     for (const m of [this.runs, this.shown]) for (const k of [...m.keys()]) if (k.startsWith(prefix)) m.delete(k);
   }
 
-  // the model of a run, and the listing it is in (of every model, else of the baselines, else of the runs on datasets)
+  // the model of a run, and the listing it is in (of every model, else of the baselines, else of the collections, else
+  // of the runs on datasets)
   _find(id) {
-    for (const d of [this.data, this.base, this.jobs]) {
+    for (const d of [this.data, this.base, this.coll, this.jobs]) {
       const m = d?.models.find((x) => x.runs.some((r) => r.id === id));
       if (m) return { d, m };
     }
@@ -638,14 +748,15 @@ export class ModelsPage {
   }
 
   // a run opened (from a table, or a link to it): its spike counts shown right below the box it was opened from (by a
-  // link from elsewhere: the box listing it, of the baselines, the runs on datasets, or every model)
+  // link from elsewhere: the box listing it, of the baselines, its collection, the runs on datasets, or every model)
   async show(id) {
     const { $, api, msgBox, esc } = this.h, seq = ++this._seq;
     const found = this._find(id);
     this.openId = found ? id : null;
-    const listing = found && (found.d === this.base ? '#models-base-step' : found.d === this.jobs ? '#model-runs-step' : '#models-table-step');
+    const listing = found && (found.d === this.coll ? document.querySelector(`.models-coll-step[data-coll="${CSS.escape(found.m.collection)}"]`)
+      : $(found.d === this.base ? '#models-base-step' : found.d === this.jobs ? '#model-runs-step' : '#models-table-step'));
     const from = this._from && Date.now() - this._from.at < 5e3 ? this._from.step : null; // (of a click just now: not one that opened nothing)
-    this._place($('#model-view'), from || (listing && $(listing)));
+    this._place($('#model-view'), from || listing);
     this._from = null;
     $('#model-view').hidden = false;
     if (!found) {
