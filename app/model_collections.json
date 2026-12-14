@@ -88,6 +88,200 @@
      "summary": "A control for f4: the base with claw coincidence 3, with APL's weights onto the claws of 114 co-responders of another pair of groups (the KCs that respond with APL off to an alcohol, 1-5ol, 1-6ol or 1-8ol, and to an aldehyde, 6al or t2h) multiplied by 4. Its threshold is its base's, and APL's scale is tuned again so that 5 % of KC-odor pairs respond with APL on. Runs: APL on, and acute APL off (APL's output set to zero), which is its base's: without APL's output, its weights do not matter."
     }
    ]
+  },
+  {
+   "key": "E171_oracle_coresponders_stages",
+   "title": "Oracle co-responder suppression in the best family (E171)",
+   "description": "The best family's KCs respond together more than the flies' do: at megamat's somata their co-response (KCs responding to both odors of a pair, over the number expected by chance) is 2.85 (the mean of eight wirings), against the flies' 1.93. This experiment multiplied APL's weights onto a chosen set of KCs by 2 to 1000, holding both response rates at the base's own. The main set, N, is the KCs that respond to four or more megamat odors with APL on (about 285 of 1,732); other sets, random draws and other bases are beside it.\n\nOn the family, every dose on N moved the co-response toward the flies and none reached them: 2.47 at ×4, the largest dose inside every realism band, and 2.40 at ×32, about half the excess. The megamat stage error rose by 0.008 to 0.011 from the family's 0.918 (1 is one fly's distance from the others; bar 0.020). At ×1000 N is silenced, other KCs take its responses, and the co-response climbs back to 2.59. The sets come from the model's own responses: a ceiling for one route, not a mechanism.\n\nShown: each arm on the hemibrain's own wiring, on megamat with its base and, where read, on the APL16 panel. On it, each arm's megamat co-response is within 0.21 of its mean over the eight wirings (one fly's unit 0.17), but F-N's least is at ×4, not ×32.",
+   "experiment": "Tom/claude_kc_remapping/data/model_outputs/E171_oracle_coresponders_stages",
+   "models": [
+    {
+     "name": "megamat_held_real",
+     "experiment": "Tom/claude_kc_remapping/data/model_outputs/E134_population_baseline",
+     "summary": "The base F: the best family on the hemibrain's own wiring, on the megamat input. It is the queue's best model on its main target: APL inhibits the KC claws and the PN boutons, APL's weight onto each KC is scaled by the square of its breadth (its summed spike count to the APL16 odors with APL off), and KCs inhibit each other; it was fitted to the APL effect at the control flies' response rate. Here its response rate with APL on is held at the megamat flies' 0.0915 of KC-odor pairs. Co-response at megamat's somata on this wiring: 2.76 (the flies' 1.93; chance is 1). Runs: APL on, and acute APL off."
+    },
+    {
+     "name": "F-N_x2_megamat_real",
+     "summary": "F (the best family, on the hemibrain's own wiring) with APL's weights onto the claws of its set N multiplied by 2. N is the 287 KCs that respond to four or more megamat odors with APL on in F's own run. Claws with no counted APL synapse are first given their claw-number group's mean, and both response rates are then held at F's by one factor on APL's weights (0.85 here). With APL on, the set responds to 0.264 of its KC-odor pairs (F: 0.368) and the other KCs to 0.057 (F: 0.037). Co-response at megamat's somata on this wiring: 2.36 (F: 2.76; the flies' 1.93; chance is 1). Runs: APL on, and acute APL off, which is F's: without APL's output, its weights do not matter."
+    },
+    {
+     "name": "F-N_x4_megamat_real",
+     "summary": "F (the best family, on the hemibrain's own wiring) with APL's weights onto the claws of its set N multiplied by 4. N is the 287 KCs that respond to four or more megamat odors with APL on in F's own run. Claws with no counted APL synapse are first given their claw-number group's mean, and both response rates are then held at F's by one factor on APL's weights (0.79 here). With APL on, the set responds to 0.218 of its KC-odor pairs (F: 0.368) and the other KCs to 0.066 (F: 0.037). Co-response at megamat's somata on this wiring: 2.29 (F: 2.76; the flies' 1.93; chance is 1). The largest dose inside every realism band (read on the APL16 panel); on this wiring, the dose of least co-response (on the mean over wirings, ×32). Runs: APL on, and acute APL off, which is F's: without APL's output, its weights do not matter."
+    },
+    {
+     "name": "F-N_x8_megamat_real",
+     "summary": "F (the best family, on the hemibrain's own wiring) with APL's weights onto the claws of its set N multiplied by 8. N is the 287 KCs that respond to four or more megamat odors with APL on in F's own run. Claws with no counted APL synapse are first given their claw-number group's mean, and both response rates are then held at F's by one factor on APL's weights (0.76 here). With APL on, the set responds to 0.174 of its KC-odor pairs (F: 0.368) and the other KCs to 0.075 (F: 0.037). Co-response at megamat's somata on this wiring: 2.33 (F: 2.76; the flies' 1.93; chance is 1). Runs: APL on, and acute APL off, which is F's: without APL's output, its weights do not matter."
+    },
+    {
+     "name": "F-N_x32_megamat_real",
+     "summary": "F (the best family, on the hemibrain's own wiring) with APL's weights onto the claws of its set N multiplied by 32. N is the 287 KCs that respond to four or more megamat odors with APL on in F's own run. Claws with no counted APL synapse are first given their claw-number group's mean, and both response rates are then held at F's by one factor on APL's weights (0.72 here). With APL on, the set responds to 0.103 of its KC-odor pairs (F: 0.368) and the other KCs to 0.089 (F: 0.037). Co-response at megamat's somata on this wiring: 2.46 (F: 2.76; the flies' 1.93; chance is 1). On the mean over the eight wirings, the dose of least co-response; on this wiring its fall is the smallest of the eight. Runs: APL on, and acute APL off, which is F's: without APL's output, its weights do not matter."
+    },
+    {
+     "name": "F-N_x1000_megamat_real",
+     "summary": "F (the best family, on the hemibrain's own wiring) with APL's weights onto the claws of its set N multiplied by 1000. N is the 287 KCs that respond to four or more megamat odors with APL on in F's own run. Claws with no counted APL synapse are first given their claw-number group's mean, and both response rates are then held at F's by one factor on APL's weights (0.66 here). With APL on, the set responds to 0.009 of its KC-odor pairs (F: 0.368) and the other KCs to 0.108 (F: 0.037). Co-response at megamat's somata on this wiring: 2.61 (F: 2.76; the flies' 1.93; chance is 1). N is all but silenced and the other KCs take its responses. Runs: APL on, and acute APL off, which is F's: without APL's output, its weights do not matter."
+    },
+    {
+     "name": "F-X_x4_megamat_real",
+     "summary": "F (the best family, on the hemibrain's own wiring) with APL's weights onto the claws of the set X multiplied by 4. X is the 137 KCs that respond to the most megamat odors with APL off: the fewest that hold half of the co-responses without APL. Claws with no counted APL synapse are first given their claw-number group's mean, and both response rates are then held at F's by one factor on APL's weights (0.90 here). With APL on, the set responds to 0.052 of its KC-odor pairs (F: 0.203) and the other KCs to 0.095 (F: 0.082). Co-response at megamat's somata on this wiring: 2.66 (F: 2.76; the flies' 1.93; chance is 1). Runs: APL on, and acute APL off, which is F's: without APL's output, its weights do not matter."
+    },
+    {
+     "name": "F-X_x1000_megamat_real",
+     "summary": "F (the best family, on the hemibrain's own wiring) with APL's weights onto the claws of the set X multiplied by 1000. X is the 137 KCs that respond to the most megamat odors with APL off: the fewest that hold half of the co-responses without APL. Claws with no counted APL synapse are first given their claw-number group's mean, and both response rates are then held at F's by one factor on APL's weights (0.89 here). With APL on, the set responds to 0.000 of its KC-odor pairs (F: 0.203) and the other KCs to 0.099 (F: 0.082). Co-response at megamat's somata on this wiring: 2.69 (F: 2.76; the flies' 1.93; chance is 1). Runs: APL on, and acute APL off, which is F's: without APL's output, its weights do not matter."
+    },
+    {
+     "name": "F-V_x4_megamat_real",
+     "summary": "F (the best family, on the hemibrain's own wiring) with APL's weights onto the claws of the set V multiplied by 4. V is the 168 KCs that respond to four or more validation2 odors with APL on in F's validation2 run. Claws with no counted APL synapse are first given their claw-number group's mean, and both response rates are then held at F's by one factor on APL's weights (0.88 here). With APL on, the set responds to 0.102 of its KC-odor pairs (F: 0.232) and the other KCs to 0.090 (F: 0.076). Co-response at megamat's somata on this wiring: 2.57 (F: 2.76; the flies' 1.93; chance is 1). Runs: APL on, and acute APL off, which is F's: without APL's output, its weights do not matter."
+    },
+    {
+     "name": "F-V_x1000_megamat_real",
+     "summary": "F (the best family, on the hemibrain's own wiring) with APL's weights onto the claws of the set V multiplied by 1000. V is the 168 KCs that respond to four or more validation2 odors with APL on in F's validation2 run. Claws with no counted APL synapse are first given their claw-number group's mean, and both response rates are then held at F's by one factor on APL's weights (0.86 here). With APL on, the set responds to 0.001 of its KC-odor pairs (F: 0.232) and the other KCs to 0.101 (F: 0.076). Co-response at megamat's somata on this wiring: 2.64 (F: 2.76; the flies' 1.93; chance is 1). Runs: APL on, and acute APL off, which is F's: without APL's output, its weights do not matter."
+    },
+    {
+     "name": "F-Ne14_x4_megamat_real",
+     "summary": "F (the best family, on the hemibrain's own wiring) with APL's weights onto the claws of its set N multiplied by 4. N is the 287 KCs that respond to four or more megamat odors with APL on in F's own run. Unlike the other arms, claws with no counted APL synapse stay without APL input (the first oracle's form). Both response rates are then held at F's by one factor on APL's weights (0.87 here). With APL on, the set responds to 0.288 of its KC-odor pairs (F: 0.368) and the other KCs to 0.052 (F: 0.037). Co-response at megamat's somata on this wiring: 2.46 (F: 2.76; the flies' 1.93; chance is 1). Runs: APL on, and acute APL off, which is F's: without APL's output, its weights do not matter."
+    },
+    {
+     "name": "F-Ne14_x1000_megamat_real",
+     "summary": "F (the best family, on the hemibrain's own wiring) with APL's weights onto the claws of its set N multiplied by 1000. N is the 287 KCs that respond to four or more megamat odors with APL on in F's own run. Unlike the other arms, claws with no counted APL synapse stay without APL input (the first oracle's form). Both response rates are then held at F's by one factor on APL's weights (0.71 here). With APL on, the set responds to 0.095 of its KC-odor pairs (F: 0.368) and the other KCs to 0.091 (F: 0.037). Co-response at megamat's somata on this wiring: 2.51 (F: 2.76; the flies' 1.93; chance is 1). Runs: APL on, and acute APL off, which is F's: without APL's output, its weights do not matter."
+    },
+    {
+     "name": "F-Nsum_x1000_megamat_real",
+     "summary": "F (the best family, on the hemibrain's own wiring) with APL's weights onto the claws of its set N multiplied by 1000. N is the 287 KCs that respond to four or more megamat odors with APL on in F's own run. The table is then rescaled to F's summed weight before the breadth weighting (a form the experiment set aside), so nearly all of APL's weight onto KCs moves onto N, and both response rates are held at F's by one factor on APL's weights (1.32 here). With APL on, the set responds to 0.088 of its KC-odor pairs (F: 0.368) and the other KCs to 0.092 (F: 0.037). Co-response at megamat's somata on this wiring: 3.39 (F: 2.76; the flies' 1.93; chance is 1). Runs: APL on, and acute APL off, which is F's: without APL's output, its weights do not matter."
+    },
+    {
+     "name": "F-R1_x4_megamat_real",
+     "summary": "A control: F (the best family, on the hemibrain's own wiring) with APL's weights onto the claws of 287 KCs drawn at random outside F's N multiplied by 4. They are matched to N in KC type and claw number (draw 1). Claws with no counted APL synapse are first given their claw-number group's mean, and both response rates are then held at F's by one factor on APL's weights (0.99 here). With APL on, the set responds to 0.024 of its KC-odor pairs (F: 0.041) and the other KCs to 0.105 (F: 0.101). Co-response at megamat's somata on this wiring: 2.83 (F: 2.76; the flies' 1.93; chance is 1). Runs: APL on, and acute APL off, which is F's: without APL's output, its weights do not matter."
+    },
+    {
+     "name": "F-R1_x1000_megamat_real",
+     "summary": "A control: F (the best family, on the hemibrain's own wiring) with APL's weights onto the claws of 287 KCs drawn at random outside F's N multiplied by 1000. They are matched to N in KC type and claw number (draw 1). Claws with no counted APL synapse are first given their claw-number group's mean, and both response rates are then held at F's by one factor on APL's weights (1.04 here). With APL on, the set responds to 0.000 of its KC-odor pairs (F: 0.041) and the other KCs to 0.110 (F: 0.101). Co-response at megamat's somata on this wiring: 3.04 (F: 2.76; the flies' 1.93; chance is 1). Runs: APL on, and acute APL off, which is F's: without APL's output, its weights do not matter."
+    },
+    {
+     "name": "F-R2_x4_megamat_real",
+     "summary": "A control: F (the best family, on the hemibrain's own wiring) with APL's weights onto the claws of 287 KCs drawn at random outside F's N multiplied by 4. They are matched to N in KC type and claw number (draw 2). Claws with no counted APL synapse are first given their claw-number group's mean, and both response rates are then held at F's by one factor on APL's weights (0.99 here). With APL on, the set responds to 0.026 of its KC-odor pairs (F: 0.045) and the other KCs to 0.104 (F: 0.101). Co-response at megamat's somata on this wiring: 2.87 (F: 2.76; the flies' 1.93; chance is 1). Runs: APL on, and acute APL off, which is F's: without APL's output, its weights do not matter."
+    },
+    {
+     "name": "F-R2_x1000_megamat_real",
+     "summary": "A control: F (the best family, on the hemibrain's own wiring) with APL's weights onto the claws of 287 KCs drawn at random outside F's N multiplied by 1000. They are matched to N in KC type and claw number (draw 2). Claws with no counted APL synapse are first given their claw-number group's mean, and both response rates are then held at F's by one factor on APL's weights (1.03 here). With APL on, the set responds to 0.000 of its KC-odor pairs (F: 0.045) and the other KCs to 0.110 (F: 0.101). Co-response at megamat's somata on this wiring: 3.11 (F: 2.76; the flies' 1.93; chance is 1). Runs: APL on, and acute APL off, which is F's: without APL's output, its weights do not matter."
+    },
+    {
+     "name": "K0_megamat_real",
+     "experiment": "Tom/claude_kc_remapping/data/model_outputs/E161_kc_specific_gains",
+     "summary": "The base K: the best family without its breadth weighting of APL (every KC's APL weights as counted in the connectome), on the hemibrain's own wiring at F's scales, with both response rates held at F's (from the KC-specific gains experiment, E161). It asks whether the weighting already does the oracle's work. Co-response at megamat's somata on this wiring: 3.54 (F: 2.76; the flies' 1.93; chance is 1). Runs: APL on, and acute APL off."
+    },
+    {
+     "name": "K-N_x4_megamat_real",
+     "summary": "K (the best family without its breadth weighting of APL, on the hemibrain's own wiring) with APL's weights onto the claws of its set N multiplied by 4. N is the 291 KCs that respond to four or more megamat odors with APL on in K's own run. Claws with no counted APL synapse are first given their claw-number group's mean, and both response rates are then held at K's by one factor on APL's weights (0.71 here). With APL on, the set responds to 0.208 of its KC-odor pairs (K: 0.408) and the other KCs to 0.068 (K: 0.028). Co-response at megamat's somata on this wiring: 2.31 (K: 3.54; the flies' 1.93; chance is 1). Runs: APL on, and acute APL off, which is K's: without APL's output, its weights do not matter."
+    },
+    {
+     "name": "K-N_x1000_megamat_real",
+     "summary": "K (the best family without its breadth weighting of APL, on the hemibrain's own wiring) with APL's weights onto the claws of its set N multiplied by 1000. N is the 291 KCs that respond to four or more megamat odors with APL on in K's own run. Claws with no counted APL synapse are first given their claw-number group's mean, and both response rates are then held at K's by one factor on APL's weights (0.61 here). With APL on, the set responds to 0.000 of its KC-odor pairs (K: 0.408) and the other KCs to 0.110 (K: 0.027). Co-response at megamat's somata on this wiring: 3.07 (K: 3.54; the flies' 1.93; chance is 1). Runs: APL on, and acute APL off, which is K's: without APL's output, its weights do not matter."
+    },
+    {
+     "name": "K-X_x4_megamat_real",
+     "summary": "K (the best family without its breadth weighting of APL, on the hemibrain's own wiring) with APL's weights onto the claws of the set X multiplied by 4. X is the 137 KCs that respond to the most megamat odors with APL off: the fewest that hold half of the co-responses without APL. Claws with no counted APL synapse are first given their claw-number group's mean, and both response rates are then held at K's by one factor on APL's weights (0.80 here). With APL on, the set responds to 0.160 of its KC-odor pairs (K: 0.429) and the other KCs to 0.086 (K: 0.063). Co-response at megamat's somata on this wiring: 2.78 (K: 3.54; the flies' 1.93; chance is 1). Runs: APL on, and acute APL off, which is K's: without APL's output, its weights do not matter."
+    },
+    {
+     "name": "K-X_x1000_megamat_real",
+     "summary": "K (the best family without its breadth weighting of APL, on the hemibrain's own wiring) with APL's weights onto the claws of the set X multiplied by 1000. X is the 137 KCs that respond to the most megamat odors with APL off: the fewest that hold half of the co-responses without APL. Claws with no counted APL synapse are first given their claw-number group's mean, and both response rates are then held at K's by one factor on APL's weights (0.77 here). With APL on, the set responds to 0.000 of its KC-odor pairs (K: 0.429) and the other KCs to 0.099 (K: 0.063). Co-response at megamat's somata on this wiring: 3.08 (K: 3.54; the flies' 1.93; chance is 1). Runs: APL on, and acute APL off, which is K's: without APL's output, its weights do not matter."
+    },
+    {
+     "name": "K-R1_x4_megamat_real",
+     "summary": "A control: K (the best family without its breadth weighting of APL, on the hemibrain's own wiring) with APL's weights onto the claws of 291 KCs drawn at random outside K's N multiplied by 4. They are matched to N in KC type and claw number (draw 1). Claws with no counted APL synapse are first given their claw-number group's mean, and both response rates are then held at K's by one factor on APL's weights (1.00 here). With APL on, the set responds to 0.002 of its KC-odor pairs (K: 0.032) and the other KCs to 0.110 (K: 0.103). Co-response at megamat's somata on this wiring: 3.82 (K: 3.54; the flies' 1.93; chance is 1). Runs: APL on, and acute APL off, which is K's: without APL's output, its weights do not matter."
+    },
+    {
+     "name": "K-R1_x1000_megamat_real",
+     "summary": "A control: K (the best family without its breadth weighting of APL, on the hemibrain's own wiring) with APL's weights onto the claws of 291 KCs drawn at random outside K's N multiplied by 1000. They are matched to N in KC type and claw number (draw 1). Claws with no counted APL synapse are first given their claw-number group's mean, and both response rates are then held at K's by one factor on APL's weights (1.03 here). With APL on, the set responds to 0.000 of its KC-odor pairs (K: 0.032) and the other KCs to 0.110 (K: 0.103). Co-response at megamat's somata on this wiring: 3.83 (K: 3.54; the flies' 1.93; chance is 1). Runs: APL on, and acute APL off, which is K's: without APL's output, its weights do not matter."
+    },
+    {
+     "name": "K-R2_x4_megamat_real",
+     "summary": "A control: K (the best family without its breadth weighting of APL, on the hemibrain's own wiring) with APL's weights onto the claws of 291 KCs drawn at random outside K's N multiplied by 4. They are matched to N in KC type and claw number (draw 2). Claws with no counted APL synapse are first given their claw-number group's mean, and both response rates are then held at K's by one factor on APL's weights (1.01 here). With APL on, the set responds to 0.002 of its KC-odor pairs (K: 0.029) and the other KCs to 0.110 (K: 0.104). Co-response at megamat's somata on this wiring: 3.82 (K: 3.54; the flies' 1.93; chance is 1). Runs: APL on, and acute APL off, which is K's: without APL's output, its weights do not matter."
+    },
+    {
+     "name": "K-R2_x1000_megamat_real",
+     "summary": "A control: K (the best family without its breadth weighting of APL, on the hemibrain's own wiring) with APL's weights onto the claws of 291 KCs drawn at random outside K's N multiplied by 1000. They are matched to N in KC type and claw number (draw 2). Claws with no counted APL synapse are first given their claw-number group's mean, and both response rates are then held at K's by one factor on APL's weights (1.05 here). With APL on, the set responds to 0.000 of its KC-odor pairs (K: 0.029) and the other KCs to 0.110 (K: 0.104). Co-response at megamat's somata on this wiring: 3.84 (K: 3.54; the flies' 1.93; chance is 1). Runs: APL on, and acute APL off, which is K's: without APL's output, its weights do not matter."
+    },
+    {
+     "name": "F_inhadd1000_megamat_real",
+     "experiment": "Tom/claude_kc_remapping/data/model_outputs/E139_normalization_ladder",
+     "summary": "The base S, the fit's start: the best family's calyx with a weaker normalization in the antennal lobe (its additive term at 1000), on the hemibrain's own wiring, both response rates held (from the antennal-lobe normalization ladder, E139). The fit of all megamat stages started here. Co-response at megamat's somata on this wiring: 2.61 (F: 2.76; the flies' 1.93; chance is 1). Runs: APL on, and acute APL off."
+    },
+    {
+     "name": "S-N_x4_megamat_real",
+     "summary": "S (the fit's start: the family with a weaker normalization in the antennal lobe, on the hemibrain's own wiring) with APL's weights onto the claws of its set N multiplied by 4. N is the 291 KCs that respond to four or more megamat odors with APL on in S's own run. Claws with no counted APL synapse are first given their claw-number group's mean, and both response rates are then held at S's by one factor on APL's weights (0.78 here). With APL on, the set responds to 0.199 of its KC-odor pairs (S: 0.352) and the other KCs to 0.070 (S: 0.039). Co-response at megamat's somata on this wiring: 2.15 (S: 2.61; the flies' 1.93; chance is 1). Runs: APL on, and acute APL off, which is S's: without APL's output, its weights do not matter."
+    },
+    {
+     "name": "S-N_x1000_megamat_real",
+     "summary": "S (the fit's start: the family with a weaker normalization in the antennal lobe, on the hemibrain's own wiring) with APL's weights onto the claws of its set N multiplied by 1000. N is the 291 KCs that respond to four or more megamat odors with APL on in S's own run. Claws with no counted APL synapse are first given their claw-number group's mean, and both response rates are then held at S's by one factor on APL's weights (0.64 here). With APL on, the set responds to 0.004 of its KC-odor pairs (S: 0.352) and the other KCs to 0.109 (S: 0.039). Co-response at megamat's somata on this wiring: 2.52 (S: 2.61; the flies' 1.93; chance is 1). Runs: APL on, and acute APL off, which is S's: without APL's output, its weights do not matter."
+    },
+    {
+     "name": "A1_e122_real",
+     "experiment": "Tom/claude_kc_remapping/data/model_outputs/E136_stage_population_fit",
+     "summary": "The base A1: the best family fitted to all megamat stages at once (PN dendrites, PN boutons, KC claws and somata, by strength by odor), its antennal lobe's normalization searched with the calyx; its best evaluation, on the hemibrain's own wiring (from the fit of all megamat stages, E136). Co-response at megamat's somata on this wiring: 2.70 (F: 2.76; the flies' 1.93; chance is 1). Runs: APL on, and acute APL off."
+    },
+    {
+     "name": "A1-N_x4_megamat_real",
+     "summary": "A1 (the family fitted to all megamat stages, on the hemibrain's own wiring) with APL's weights onto the claws of its set N multiplied by 4. N is the 288 KCs that respond to four or more megamat odors with APL on in A1's own run. Claws with no counted APL synapse are first given their claw-number group's mean, and both response rates are then held at A1's by one factor on APL's weights (0.74 here). With APL on, the set responds to 0.167 of its KC-odor pairs (A1: 0.354) and the other KCs to 0.077 (A1: 0.040). Co-response at megamat's somata on this wiring: 2.41 (A1: 2.70; the flies' 1.93; chance is 1). Runs: APL on, and acute APL off, which is A1's: without APL's output, its weights do not matter."
+    },
+    {
+     "name": "A1-N_x1000_megamat_real",
+     "summary": "A1 (the family fitted to all megamat stages, on the hemibrain's own wiring) with APL's weights onto the claws of its set N multiplied by 1000. N is the 288 KCs that respond to four or more megamat odors with APL on in A1's own run. Claws with no counted APL synapse are first given their claw-number group's mean, and both response rates are then held at A1's by one factor on APL's weights (0.55 here). With APL on, the set responds to 0.000 of its KC-odor pairs (A1: 0.354) and the other KCs to 0.110 (A1: 0.040). Co-response at megamat's somata on this wiring: 2.76 (A1: 2.70; the flies' 1.93; chance is 1). Runs: APL on, and acute APL off, which is A1's: without APL's output, its weights do not matter."
+    },
+    {
+     "name": "real",
+     "experiment": "Tom/claude_kc_remapping/data/model_outputs/E90_model_stages",
+     "summary": "The base F on the APL16 panel (Yang's 16 odors): the best family on the hemibrain's own wiring at its fit to Yang's recordings, with APL on at 0.067 of KC-odor pairs (the control flies' 0.068) and acute APL off at 0.147 (a ratio of 2.20; the flies' 2.28). Co-response with APL on, on this wiring: 2.73 (the control flies' 2.80). Runs: APL on, and acute APL off, to compare with the control flies and APL output blocked (TNT). The input of paa, euc and -aPine is ORN data within 1 log10 unit of the flies' concentrations."
+    },
+    {
+     "name": "F-N_x2_apl16_real",
+     "summary": "On the APL16 panel: F (the best family, on the hemibrain's own wiring) with APL's weights onto the claws of its set N multiplied by 2. N is megamat's: the 287 KCs that respond to four or more megamat odors with APL on in F's megamat run. Claws with no counted APL synapse are first given their claw-number group's mean, and both response rates are then held at F's by one factor on APL's weights (0.88 here). Co-response with APL on, on this wiring: 2.29 (F: 2.73; the control flies' 2.80). Runs: APL on, and acute APL off, which is F's: without APL's output, its weights do not matter. The input of paa, euc and -aPine is ORN data within 1 log10 unit of the flies' concentrations."
+    },
+    {
+     "name": "F-N_x4_apl16_real",
+     "summary": "On the APL16 panel: F (the best family, on the hemibrain's own wiring) with APL's weights onto the claws of its set N multiplied by 4. N is megamat's: the 287 KCs that respond to four or more megamat odors with APL on in F's megamat run. Claws with no counted APL synapse are first given their claw-number group's mean, and both response rates are then held at F's by one factor on APL's weights (0.83 here). Co-response with APL on, on this wiring: 2.24 (F: 2.73; the control flies' 2.80). Runs: APL on, and acute APL off, which is F's: without APL's output, its weights do not matter. The input of paa, euc and -aPine is ORN data within 1 log10 unit of the flies' concentrations."
+    },
+    {
+     "name": "F-N_x8_apl16_real",
+     "summary": "On the APL16 panel: F (the best family, on the hemibrain's own wiring) with APL's weights onto the claws of its set N multiplied by 8. N is megamat's: the 287 KCs that respond to four or more megamat odors with APL on in F's megamat run. Claws with no counted APL synapse are first given their claw-number group's mean, and both response rates are then held at F's by one factor on APL's weights (0.77 here). Co-response with APL on, on this wiring: 2.36 (F: 2.73; the control flies' 2.80). Runs: APL on, and acute APL off, which is F's: without APL's output, its weights do not matter. The input of paa, euc and -aPine is ORN data within 1 log10 unit of the flies' concentrations."
+    },
+    {
+     "name": "F-N_x32_apl16_real",
+     "summary": "On the APL16 panel: F (the best family, on the hemibrain's own wiring) with APL's weights onto the claws of its set N multiplied by 32. N is megamat's: the 287 KCs that respond to four or more megamat odors with APL on in F's megamat run. Claws with no counted APL synapse are first given their claw-number group's mean, and both response rates are then held at F's by one factor on APL's weights (0.75 here). Co-response with APL on, on this wiring: 2.64 (F: 2.73; the control flies' 2.80). Runs: APL on, and acute APL off, which is F's: without APL's output, its weights do not matter. The input of paa, euc and -aPine is ORN data within 1 log10 unit of the flies' concentrations."
+    },
+    {
+     "name": "F-N_x1000_apl16_real",
+     "summary": "On the APL16 panel: F (the best family, on the hemibrain's own wiring) with APL's weights onto the claws of its set N multiplied by 1000. N is megamat's: the 287 KCs that respond to four or more megamat odors with APL on in F's megamat run. Claws with no counted APL synapse are first given their claw-number group's mean, and both response rates are then held at F's by one factor on APL's weights (0.70 here). Co-response with APL on, on this wiring: 2.97 (F: 2.73; the control flies' 2.80). Runs: APL on, and acute APL off, which is F's: without APL's output, its weights do not matter. The input of paa, euc and -aPine is ORN data within 1 log10 unit of the flies' concentrations."
+    },
+    {
+     "name": "F-X_x4_apl16_real",
+     "summary": "On the APL16 panel: F (the best family, on the hemibrain's own wiring) with APL's weights onto the claws of the set X multiplied by 4. X is megamat's: the 137 KCs that respond to the most megamat odors with APL off, the fewest that hold half of the co-responses without APL. Claws with no counted APL synapse are first given their claw-number group's mean, and both response rates are then held at F's by one factor on APL's weights (0.92 here). Co-response with APL on, on this wiring: 2.63 (F: 2.73; the control flies' 2.80). Runs: APL on, and acute APL off, which is F's: without APL's output, its weights do not matter. The input of paa, euc and -aPine is ORN data within 1 log10 unit of the flies' concentrations."
+    },
+    {
+     "name": "F-X_x1000_apl16_real",
+     "summary": "On the APL16 panel: F (the best family, on the hemibrain's own wiring) with APL's weights onto the claws of the set X multiplied by 1000. X is megamat's: the 137 KCs that respond to the most megamat odors with APL off, the fewest that hold half of the co-responses without APL. Claws with no counted APL synapse are first given their claw-number group's mean, and both response rates are then held at F's by one factor on APL's weights (0.88 here). Co-response with APL on, on this wiring: 2.78 (F: 2.73; the control flies' 2.80). Runs: APL on, and acute APL off, which is F's: without APL's output, its weights do not matter. The input of paa, euc and -aPine is ORN data within 1 log10 unit of the flies' concentrations."
+    },
+    {
+     "name": "K0_apl16_real",
+     "experiment": "Tom/claude_kc_remapping/data/model_outputs/E161_kc_specific_gains",
+     "summary": "The base K on the APL16 panel: the best family without its breadth weighting of APL, on the hemibrain's own wiring at F's scales, both response rates held at F's (0.067 with APL on; the control flies' 0.068; from the KC-specific gains experiment, E161). Co-response with APL on, on this wiring: 3.92 (F: 2.73; the control flies' 2.80). Runs: APL on, and acute APL off. The input of paa, euc and -aPine is ORN data within 1 log10 unit of the flies' concentrations."
+    },
+    {
+     "name": "K-N_x4_apl16_real",
+     "summary": "On the APL16 panel: K (the best family without its breadth weighting of APL, on the hemibrain's own wiring) with APL's weights onto the claws of its set N multiplied by 4. N is megamat's: the 291 KCs that respond to four or more megamat odors with APL on in K's megamat run. Claws with no counted APL synapse are first given their claw-number group's mean, and both response rates are then held at K's by one factor on APL's weights (0.70 here). Co-response with APL on, on this wiring: 2.82 (K: 3.92; the control flies' 2.80). Runs: APL on, and acute APL off, which is K's: without APL's output, its weights do not matter. The input of paa, euc and -aPine is ORN data within 1 log10 unit of the flies' concentrations."
+    },
+    {
+     "name": "K-N_x1000_apl16_real",
+     "summary": "On the APL16 panel: K (the best family without its breadth weighting of APL, on the hemibrain's own wiring) with APL's weights onto the claws of its set N multiplied by 1000. N is megamat's: the 291 KCs that respond to four or more megamat odors with APL on in K's megamat run. Claws with no counted APL synapse are first given their claw-number group's mean, and both response rates are then held at K's by one factor on APL's weights (0.54 here). Co-response with APL on, on this wiring: 3.56 (K: 3.92; the control flies' 2.80). Runs: APL on, and acute APL off, which is K's: without APL's output, its weights do not matter. The input of paa, euc and -aPine is ORN data within 1 log10 unit of the flies' concentrations."
+    },
+    {
+     "name": "K-X_x4_apl16_real",
+     "summary": "On the APL16 panel: K (the best family without its breadth weighting of APL, on the hemibrain's own wiring) with APL's weights onto the claws of the set X multiplied by 4. X is megamat's: the 137 KCs that respond to the most megamat odors with APL off, the fewest that hold half of the co-responses without APL. Claws with no counted APL synapse are first given their claw-number group's mean, and both response rates are then held at K's by one factor on APL's weights (0.82 here). Co-response with APL on, on this wiring: 3.17 (K: 3.92; the control flies' 2.80). Runs: APL on, and acute APL off, which is K's: without APL's output, its weights do not matter. The input of paa, euc and -aPine is ORN data within 1 log10 unit of the flies' concentrations."
+    },
+    {
+     "name": "K-X_x1000_apl16_real",
+     "summary": "On the APL16 panel: K (the best family without its breadth weighting of APL, on the hemibrain's own wiring) with APL's weights onto the claws of the set X multiplied by 1000. X is megamat's: the 137 KCs that respond to the most megamat odors with APL off, the fewest that hold half of the co-responses without APL. Claws with no counted APL synapse are first given their claw-number group's mean, and both response rates are then held at K's by one factor on APL's weights (0.74 here). Co-response with APL on, on this wiring: 3.35 (K: 3.92; the control flies' 2.80). Runs: APL on, and acute APL off, which is K's: without APL's output, its weights do not matter. The input of paa, euc and -aPine is ORN data within 1 log10 unit of the flies' concentrations."
+    }
+   ]
   }
  ]
 }

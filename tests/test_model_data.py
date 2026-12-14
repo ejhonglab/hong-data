@@ -5,7 +5,10 @@ from __future__ import annotations
 
 import base64
 import json
+import shutil
+import subprocess
 import zipfile
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
@@ -139,6 +142,26 @@ def test_scan(outputs):
     counts(6).to_parquet(outputs / "E1_apl/gone_on_spike_counts.parquet")
     s2 = model_data.scan(outputs)
     assert s2 is not s and [r["label"] for r in s2["models"][3]["runs"]] == ["on"]
+
+
+def test_runs_in_a_folder(root):  # noqa: F811
+    """A model's runs all in one folder under its experiment's (E171's read/): APL on first there too."""
+    e = root / "tom/oracle/E171"
+    (e / "read").mkdir(parents=True)
+    pd.DataFrame([{"tag": "F-N_x4", "base": "F"}]).to_csv(e / "params.csv", index=False)
+    for cond in ("acute_off", "on"):
+        counts(4).to_parquet(e / f"read/F-N_x4_{cond}_spike_counts.parquet")
+    s = model_data.scan(root / "tom/oracle")
+    assert [r["label"] for r in s["models"][0]["runs"]] == ["read/on", "read/acute_off"]
+
+
+def test_runs_js():
+    """tests/models_runs.test.mjs: what a model's runs' buttons say (app/static/models.js), where there is a node to run it."""
+    node = shutil.which("node")
+    if not node:
+        pytest.skip("no node")
+    done = subprocess.run([node, str(Path(__file__).with_name("models_runs.test.mjs"))], capture_output=True, text=True, timeout=120)
+    assert done.returncode == 0, done.stdout + done.stderr
 
 
 def test_skip(outputs):
@@ -508,6 +531,14 @@ def test_collections_shipped():
     e14 = next(c for c in cols if c["key"] == "E14_oracle_coresponders")
     assert len(e14["models"]) == 16 and {m["experiment"] for m in e14["models"]} == {"Tom/claude_kc_remapping/data/model_outputs/E14_oracle_coresponders"}
     assert sorted({m["base"] for m in e14["models"]}) == ["claw-dynamics", "claw-dynamics_coinc3"]
+    # E171's: each arm on the hemibrain's own wiring (real), with the bases it varies, from their own experiments
+    e171 = next(c for c in cols if c["key"] == "E171_oracle_coresponders_stages")
+    top = "Tom/claude_kc_remapping/data/model_outputs/"
+    assert len(e171["models"]) == 45 and all(m["name"].endswith("real") for m in e171["models"])
+    assert {m["experiment"].removeprefix(top) for m in e171["models"]} == {
+        "E171_oracle_coresponders_stages", "E134_population_baseline", "E161_kc_specific_gains", "E139_normalization_ladder",
+        "E136_stage_population_fit", "E90_model_stages"}
+    assert len({(m["experiment"], m["name"], m["base"]) for m in e171["models"]}) == 45
 
 
 def test_collections(main, outputs, odor_table, copies, collections, tmp_path):  # noqa: F811

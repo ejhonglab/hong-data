@@ -923,7 +923,11 @@ between the frontend and the server. Using the app is described in
   (`[<base>_sp<rate>_]<tag>_<condition>_spike_counts.parquet`, with no separator between
   the parts but `_`, which tags have too): the model whose tag (or variant) is in it as
   whole `_`-separated parts, the longest such; of models with one tag (E14's, of two bases),
-  the one whose base begins the name. What follows is its condition. A file of a folder
+  the one whose base begins the name. What follows is its condition. Its runs are listed
+  those in the experiment's folder first and APL on first (`read/on` before
+  `read/acute_off` too), and their buttons say a folder only where the model's runs are in
+  more than one (`models.js` `runLabels`): E171's are all in `read/`, and `read/on` on each
+  of 45 rows only took the table's width. A file of a folder
   with a `provenance.json` of its own and no `params.csv` (E5's `hal_probe/`, models named
   otherwise) is of no model of its parent's, rather than matched to one by a shared tag.
   A link (inside tensor) is read as the file it leads to, under its own name.

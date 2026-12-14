@@ -67,6 +67,14 @@ function cmpValues(a, b) {
 // the characters a value takes as shown, about
 const valueChars = (v) => (typeof v === 'number' ? 9 : typeof v === 'boolean' ? 5 : String(v).length);
 
+// what a model's runs' buttons say (`runs` as listed): each its condition alone when all of them are in one folder under
+// its experiment's (read/on: on), else its label as it is (the folders telling them apart); of no condition, 'spike counts'
+export function runLabels(runs) {
+  const dir = (r) => (r.label || '').slice(0, (r.label || '').lastIndexOf('/') + 1);
+  const one = runs.every((r) => dir(r) === dir(runs[0]));
+  return runs.map((r) => (one ? (r.label || '').slice(dir(r).length) : r.label) || 'spike counts');
+}
+
 // a listing's experiments' params.csv columns, for looking them up (once per listing)
 function prep(d) {
   if (d.paramCols) return;
@@ -285,9 +293,9 @@ export class ModelsPage {
   // a model's row: its runs, and its values of cols (of those from c0 to c1 alone, if given: the
   // others stood in for by a cell as wide); lead: a first cell's HTML (the baselines' Summary button); cell: of a column's (_cell)
   _row(d, m, cols, i = null, c0 = 0, c1 = cols.length - 1, lead = '', cell = (c) => this._cell(d, m, c)) {
-    const { esc } = this.h, open = this.openId;
-    const runs = m.runs.length ? m.runs.map((r) => `<button type="button" class="btn small${r.id === open ? ' primary' : ''}" data-run="${esc(r.id)}"
-      title="${esc(`Open ${r.file}`)}">${esc(r.label || 'spike counts')}</button>`).join('')
+    const { esc } = this.h, open = this.openId, labels = runLabels(m.runs);
+    const runs = m.runs.length ? m.runs.map((r, k) => `<button type="button" class="btn small${r.id === open ? ' primary' : ''}" data-run="${esc(r.id)}"
+      title="${esc(`Open ${r.file}`)}">${esc(labels[k])}</button>`).join('')
       : '<span class="muted small" title="No spike count file of it was found">none</span>';
     const cells = cols.slice(c0, c1 + 1).map(cell).join('');
     return `<tr${i != null ? ` data-i="${i}"` : ''}${m.runs.some((r) => r.id === open) ? ' class="hl"' : ''}>${lead}<td class="model-runs">${runs}</td>`

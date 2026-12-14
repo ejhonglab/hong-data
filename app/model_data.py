@@ -400,7 +400,8 @@ def _scan(folder: Path, files: list[str]) -> dict:
             for m, run in hits:
                 m["runs"].append(run)
     for m in models:
-        m["runs"].sort(key=lambda r: (r["label"].count("/"), r["label"] not in ("on", ""), r["label"]))
+        # (those in its experiment's folder first; APL on first, in a folder too: read/on before read/acute_off)
+        m["runs"].sort(key=lambda r: (r["label"].count("/"), r["label"].rpartition("/")[2] not in ("on", ""), r["label"]))
     order = {}
     for e in experiments:
         for k in [*e["params"], *e["keys"]]:

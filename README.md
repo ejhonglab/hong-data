@@ -765,8 +765,10 @@ reason, unknown ROI names, duplicate columns, non-numeric cells, ...).
   *Model collections* come next, before the table of every model: named groups of models,
   each in a table of its own like the baselines' (the same columns, defaults in grey, a
   *Summary* of each model), under a short description of what the group tested and found.
-  The first is the KC-remapping queue's oracle co-responder suppression (E14): its 16 models,
-  each with APL on and acute APL off. A group's runs open and compare like any model's. The
+  They are the KC-remapping queue's oracle co-responder suppression (E14): its 16 models, and
+  its follow-up in the best family (E171): its 45 models on the hemibrain's own wiring (each arm,
+  on megamat and on the APL16 panel, with the bases it varies), each with APL on and acute APL
+  off. A group's runs open and compare like any model's. The
   groups are kept in the repository, in `app/model_collections.json` (a key, a title, a
   description, the experiment's folder on tensor, and each model by its tag or variant,
   base and summary); add a group there, deploy, and import it in the Admin tab.
@@ -776,9 +778,10 @@ reason, unknown ROI names, duplicate columns, non-numeric cells, ...).
   model that has them* (ticked unless unticked) to see those that do not differ too. Only the rows and columns in view are drawn, so
   that hundreds of models by hundreds of parameters scroll as quickly as a few (and the
   browser's own find sees only those). Each row's buttons open its runs, one per
-  condition (`on`, `acute_off`, …): its `*_spike_counts.parquet` files, there or in a folder
+  condition (`on`, `acute_off`, …; APL on first): its `*_spike_counts.parquet` files, there or in a folder
   under it, found by its `tag` or `variant` in their names (models of two bases with one
-  tag told apart by the base their names begin with). A run is shown below the table, its
+  tag told apart by the base their names begin with). A button says the folder under the
+  experiment's too (`sub/on`), unless all of a model's runs are in one (hovering says each file). A run is shown below the table, its
   KCs (grouped by type) by its odors (labelled as in the Odors tab), on a log scale (of 1 +
   each count), KCs that spike to no odor left out unless unticked, and with *Only KCs with
   at least n spikes to some odor* those below the model's `n_spikes_for_response` too.
