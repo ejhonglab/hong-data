@@ -5,7 +5,10 @@
 // rows and columns are drawn as they come into view (hundreds of models by hundreds of
 // parameters, the archive's, would be a million cells); and a model run opened below them, its KCs' spike counts
 // to odors in a viewer (KCs that never spike left out, unless chosen), to compare with datasets
-// in the Compare tab.
+// in the Compare tab. A collection's model's Matrices button shows its odor–odor matrices under Yang's APL16 KC data's
+// (apl_matrices.js).
+
+import { apl16Twin, matrixRun, showMatrices } from './apl_matrices.js';
 
 const KEY = 'olfdb.models'; // {hideSameAll, hideSameBase, hideSameColl, allKeys, sort: {col, dir}}: kept in this browser
 const EXP = ':experiment'; // the column of a model's experiment (its folder), before its parameters
@@ -536,8 +539,10 @@ export class ModelsPage {
       v._names = new Map(ok.map((x) => [C.models[x.model], x.base != null ? `${x.name} · ${x.base}` : x.name]));
       const lead = (m) => {
         const x = c.models[m.member], k = `${c.key}|${m.member}`, on = this.collSummaryOf === k;
+        const mx = matrixRun(m.runs) ? `<button type="button" class="btn small" data-cmatrices="${esc(k)}" aria-haspopup="dialog"
+          title="Its odor–odor distances with APL on and acute APL off, and their difference, under those of Yang's APL16 KC data (control flies, APL output blocked (TNT)), as the queue's Summary shows them">Matrices</button>` : '';
         return `<td class="model-summary">${x.summary ? `<button type="button" class="btn small${on ? ' primary' : ''}" data-csummary="${esc(k)}"
-          aria-expanded="${on}" title="What ${esc(x.name)} is">Summary</button>` : '<span class="muted small" title="No summary of it is kept">none</span>'}</td>`;
+          aria-expanded="${on}" title="What ${esc(x.name)} is">Summary</button>` : '<span class="muted small" title="No summary of it is kept">none</span>'}${mx}</td>`;
       };
       this._pinnedTable(v, wrap, this.o.hideSameColl, lead);
       const [key, i] = (this.collSummaryOf ?? '').split('|'), x = key === c.key ? c.models[+i] : null;
@@ -546,6 +551,16 @@ export class ModelsPage {
       box.innerHTML = x?.summary ? `<h3><code>${esc(x.name)}</code> <span class="muted small">${x.base != null ? `(base <code>${esc(x.base)}</code>) ` : ''}of
         <code>${esc(x.experiment)}</code></span></h3>${x.summary.split(/\n\s*\n/).map((t) => `<p>${esc(t.trim())}</p>`).join('')}` : '';
     }
+  }
+
+  // the Matrices of a collection's model (`${its key}|${its index in its models}`), in their box (apl_matrices.js)
+  _showMatrices(k) {
+    const { $, esc } = this.h, C = this.coll, [key, i] = k.split('|');
+    const c = C?.collections.find((y) => y.key === key), x = c?.models[+i];
+    const m = x?.ok ? C.models[x.model] : null, run = m && matrixRun(m.runs);
+    if (!run) return;
+    const sub = `${x.base != null ? `(base <code>${esc(x.base)}</code>) ` : ''}of <code>${esc(x.experiment)}</code>, in ${esc(c.title)}`;
+    showMatrices($('#model-matrices'), this.h, run.id, `Matrices: ${x.name}`, sub, apl16Twin(x.name, c.models.map((y) => y.name)));
   }
 
   // a collection's box (`renderCollections` fills it)
@@ -577,6 +592,8 @@ export class ModelsPage {
         this.renderCollections();
         return;
       }
+      const mx = e.target.closest('[data-cmatrices]');
+      if (mx) { this._showMatrices(mx.dataset.cmatrices); return; }
       const b = e.target.closest('[data-run]');
       if (b) location.hash = `#models/${encodeURIComponent(b.dataset.run)}`;
       const x = e.target.closest('[data-exp]');

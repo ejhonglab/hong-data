@@ -37,6 +37,10 @@ ODOR_SHEET_URL = os.environ.get("OLFDB_ODOR_SHEET_URL", "").strip()
 ODOR_SHEET_CHECK_MINUTES = float(os.environ.get("OLFDB_ODOR_SHEET_CHECK_MINUTES", "10"))
 ODOR_TEMPLATE = ROOT / "config" / "odor_sheet_template.csv"
 
+# Yang's APL16 KC data (whole-recording z), above a collection's model's Matrices in the Models tab (apl_matrices.py): the
+# datasets of the control flies (TNT3c), then of APL output blocked (TNT)
+APL16_KC_DATASETS = tuple(int(x) for x in os.environ.get("OLFDB_APL16_KC_DATASETS", "20,19").split(","))
+
 # the lab NAS as mounted on the server; users' data folders are given relative to it
 TENSOR_ROOT = Path(os.environ.get("OLFDB_TENSOR_ROOT", "/local/tensor"))
 

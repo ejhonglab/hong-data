@@ -768,7 +768,12 @@ reason, unknown ROI names, duplicate columns, non-numeric cells, ...).
   They are the KC-remapping queue's oracle co-responder suppression (E14): its 16 models, and
   its follow-up in the best family (E171): its 45 models on the hemibrain's own wiring (each arm,
   on megamat and on the APL16 panel, with the bases it varies), each with APL on and acute APL
-  off. A group's runs open and compare like any model's. The
+  off. A group's runs open and compare like any model's. Each model's *Matrices* (after its
+  *Summary*) shows, as the queue's Summary does, its odor–odor distances with APL on, acute
+  APL off and their difference under those of Yang's APL16 KC data (control flies, APL output
+  blocked (TNT), their difference): 1 − the cosine similarity across KCs (in the KC data, per
+  recording, the mean over recordings; in the model, of its spike counts), on the odors both
+  have, with the APL-effect loss, mean and ρ with the KC data and both response rates. The
   groups are kept in the repository, in `app/model_collections.json` (a key, a title, a
   description, the experiment's folder on tensor, and each model by its tag or variant,
   base and summary); add a group there, deploy, and import it in the Admin tab.

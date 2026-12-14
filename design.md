@@ -919,6 +919,23 @@ between the frontend and the server. Using the app is described in
   (`olfdb:collections/<key>/<experiment folder>/<file>`) are read from the copy once imported
   and on tensor before, so they stay the same, and need no folder of model data added: they
   are shown even when the listing of every model cannot be read.
+- **A collection's model has the queue's Summary's matrices** (Tom, 2026-12-14: its *Matrices*
+  button, `apl_matrices.py`, `apl_matrices.js`): Yang's APL16 KC data (control flies, APL output
+  blocked (TNT), their difference) above the model's (APL on, acute APL off, their difference),
+  each 1 − the cosine similarity of two odors' responses across KCs, on the Summary's scales
+  (viridis from 0 to 1; one diverging scale for both rows' differences) and with its statistics.
+  The KC data's is the queue's own matrix (per recording, of trial means, the mean over
+  recordings: reproduced from datasets 20 and 19 to 1e-9), the model's its raw readout of spike
+  counts, as the Summary's buttons read them, not the calibrated one; on E14's base model the
+  loss, mean, ρ and response rates are the queue's `by_variant.csv` to 6 decimals. Computed on
+  the server, from the runs' files and the datasets' per-unit values (the KC data's distances
+  once per process and dataset: about a second; a model's then ~0.1 s), drawn in the browser
+  with the site's own colormaps, rather than the Summary's PNGs, which exist only for the models
+  its pages name. A model's odors are the KC data's by chemical, at its concentration or within
+  1 log10 unit (the queue's rule: the model's paa, euc and -aPine inputs are ORN data at -4,
+  -1.75 and -1.5 for the flies' -3, -2 and -2), marked; others are left out and named, so a run
+  on the megamat panel is shown on the 12 odors it shares with APL16 (with the same model on the
+  APL16 panel named, where its collection has it), rather than not at all.
 - **A spike count file is matched to a model by name**, as the archive names them
   (`[<base>_sp<rate>_]<tag>_<condition>_spike_counts.parquet`, with no separator between
   the parts but `_`, which tags have too): the model whose tag (or variant) is in it as
@@ -2236,6 +2253,8 @@ app/model_data.py  model data for the Models tab: folders of model outputs on te
 app/baseline_summaries.json  how each baseline model was made, a few sentences each (model_data.baseline_summary)
 app/model_collections.json  the collections of models shown in the Models tab: each a title, description, experiment
                    and its models with a summary each (model_data.collections_config)
+app/apl_matrices.py  a model's odor–odor matrices (APL on, acute APL off, their difference) beside Yang's APL16 KC
+                   data's, as the KC-remapping queue's Summary computes them (a collection's model's Matrices)
 scripts/make_baseline_models.py  the reference baseline models (the bouton base and its controls) made with pyolfsysm,
                    laid out as the KC-remapping archive, and chosen as baselines on a site
 app/metadata.py    form model (pydantic) and README.md generation
@@ -2288,7 +2307,8 @@ app/static/        frontend: index.html, app.js, heatmap.js, colormaps.js (+ mpl
                    made, a cell's organisms and papers), imports.js (MetaCyc and LOTUS imported
                    in the Admin tab), fits.js, predictions.js and extract.js (the AL segmentation tab's
                    fits, predictions and extractions of signals; flymenu.js: a menu of flies with a search box), models.js (the Models
-                   tab: its table of models and a run's viewer), latex.js (labels with
+                   tab: its table of models and a run's viewer; apl_matrices.js: a collection's model's
+                   Matrices), latex.js (labels with
                    LaTeX math, by MathJax: vendor/mathjax/), atlas.js (the AL atlas tab: the
                    Grabe 2016 glomeruli in 3D, by three.js: vendor/three/; their meshes in
                    atlas/, made by atlas/make_grabe2016.py)
@@ -2556,6 +2576,11 @@ GET    /api/models/run?id=<path on tensor>  a run's spike counts: KCs (labels, t
                                             baseline's copy (id olfdb:baselines/<id>/<file>), with
                                             "imported": {"at", "drift"}; of a collection's model (id
                                             olfdb:collections/...), "imported" if read from its copy
+GET    /api/models/matrices?id=<APL-on run>  a model's odor–odor distances with APL on and acute APL off (the
+                                            run beside it), under Yang's APL16 KC data's (control flies, APL
+                                            output blocked (TNT): config.APL16_KC_DATASETS), on the odors both
+                                            have ("odors", each "stand_in" or not; "left_out"), with the
+                                            Summary's statistics and response rates (apl_matrices.matrices)
 POST   /api/models/run/download             {"id", "format": "files" | "wide", "rows", "cols", "transpose"}
                                             → its files (zip) or its spike counts as shown (CSV), see
                                             matrix_download.py

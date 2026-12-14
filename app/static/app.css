@@ -485,9 +485,11 @@ button.link { background: none; border: 0; padding: 0; color: var(--accent); tex
 .models-base-wrap thead tr + tr th:first-child { position: static; padding: 0; }  /* (the second row's first is a parameter's, not kept in view) */
 /* (borders kept apart, so each cell draws its own and those of the cells kept in view move with them) */
 .models-base-wrap .models-table { border-collapse: separate; border-spacing: 0; }
-.models-base-wrap th.b-summary, .models-base-wrap td.model-summary { position: sticky; left: 0; background: var(--panel); z-index: 1; padding: 4px 8px; width: 6.5em; min-width: 6.5em; max-width: 6.5em; box-sizing: border-box; }
+.models-base-wrap th.b-summary, .models-base-wrap td.model-summary { position: sticky; left: 0; background: var(--panel); z-index: 1; padding: 4px 8px; width: var(--b-lead-w, 6.5em); min-width: var(--b-lead-w, 6.5em); max-width: var(--b-lead-w, 6.5em); box-sizing: border-box; white-space: nowrap; }
+.models-coll-table { --b-lead-w: 11.5em; }  /* (a collection's model's Summary and Matrices) */
+.models-base-wrap td.model-summary .btn + .btn { margin-left: 4px; }
 /* (the runs as wide as their buttons; the names just right of them, where models.js measures them to start) */
-.models-base-wrap th.b-open, .models-base-wrap .models-table td.model-runs { position: sticky; left: 6.5em; background: var(--panel); z-index: 1; width: 1px; min-width: 0; max-width: none; white-space: nowrap; box-shadow: none; padding: 4px 8px; }
+.models-base-wrap th.b-open, .models-base-wrap .models-table td.model-runs { position: sticky; left: var(--b-lead-w, 6.5em); background: var(--panel); z-index: 1; width: 1px; min-width: 0; max-width: none; white-space: nowrap; box-shadow: none; padding: 4px 8px; }
 .models-base-wrap th.b-summary, .models-base-wrap th.b-open { padding: 6px 8px; }
 /* (the names' column: at most 18em wide, unless its right edge is dragged, models.js) */
 .models-base-wrap th.b-name, .models-base-wrap td.model-name { position: sticky; left: var(--b-name-left, 18.5em); background: var(--panel); z-index: 1;
@@ -1012,6 +1014,20 @@ dialog.roi-identity::backdrop { background: rgba(29,31,34,.3); }
 .roi-identity-weights td, .roi-identity-weights th { border-bottom: 2px solid var(--rule-strong); }
 .roi-identity-got th, .roi-identity-got td { background: var(--accent-soft); font-weight: 600; }
 .roi-identity-mark { font-weight: 400; font-size: 11.5px; color: var(--ink-muted); }
+
+/* ------------------------------------------- a collection's model's matrices (apl_matrices.js) */
+dialog.model-matrices { width: min(1180px, 97vw); max-width: none; max-height: 94vh; padding: 0; border: 1px solid var(--rule-strong); border-radius: var(--radius); background: var(--panel); color: var(--ink); box-shadow: 0 10px 40px rgba(0,0,0,.25); }
+dialog.model-matrices::backdrop { background: rgba(29,31,34,.3); }
+.model-matrices-box { padding: 14px 18px 12px; overflow: auto; max-height: 94vh; box-sizing: border-box; }
+.model-matrices-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; margin-bottom: 8px; }
+.model-matrices-head h2 { font-size: 15px; margin: 0 0 2px; }
+.model-matrices-grid { display: grid; grid-template-columns: repeat(3, max-content); gap: 14px 26px; justify-content: center; }
+.model-matrices-fig { margin: 0; color: var(--ink); }
+.model-matrices-fig figcaption { font-size: 12.5px; max-width: 300px; height: 2.8em; display: flex; align-items: flex-end; margin-bottom: 4px; }
+.model-matrices-mat { display: block; color: var(--ink); cursor: crosshair; }
+.model-matrices-bar { display: block; height: 34px; color: var(--ink); }
+.model-matrices-bar-label { font-size: 11px; color: var(--ink-muted); }
+.model-matrices-body p.small { font-size: 12.5px; margin: 8px 0 0; max-width: 80em; }
 
 /* ------------------------------------------- the naming explorer (naming.js) */
 /* the terms of the cost of a name: blues, cyans and purples only (red, green, orange and yellow say good, bad and waiting elsewhere) */

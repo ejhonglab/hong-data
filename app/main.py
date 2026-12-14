@@ -38,7 +38,7 @@ from starlette.responses import FileResponse, JSONResponse, PlainTextResponse, R
 from starlette.routing import Mount, Route
 from starlette.staticfiles import StaticFiles
 
-from . import (backup, bundle_import, by_glomerulus, chemprops, compare, config, dilution, export, extract, filelog, fits, headspace, lotus,
+from . import (apl_matrices, backup, bundle_import, by_glomerulus, chemprops, compare, config, dilution, export, extract, filelog, fits, headspace, lotus,
                batches, lotus_import, matrix_download, merge, metacyc, metacyc_import, model_data, model_runs, naming, nmf_check, orn_input, movies, odormeta, permalinks,
                predictions, refinement, reference, movie_memory, roi_responses, roi_training, sandbox, tensor, thorimage, trial_dff, vcf, version, yamlcheck)
 from .db import PANEL_RENAMES, PROPERTY_COLUMNS, Database, rename_panel
@@ -2321,6 +2321,19 @@ async def models_run(request: Request) -> Response:
         return json_error(422, f"it could not be read: {e}")
 
 
+async def models_matrices(request: Request) -> Response:
+    """A model's odor–odor matrices with APL on, acute APL off and their difference, under those of Yang's APL16 KC data
+    (?id=<its APL-on run's id, as /api/models/run takes it>), see `apl_matrices.matrices`. 404 for no such run (or no
+    KC data), 422 for one that is not an APL-on run with an acute APL-off run beside it."""
+    run_id = request.query_params.get("id", "")
+    try:
+        return JSONResponse(await run_in_threadpool(apl_matrices.matrices, db, run_id, _odor_index(), config.DATASETS_DIR))
+    except LookupError as e:
+        return json_error(404, str(e))
+    except (OSError, ValueError) as e:  # (pyarrow's errors are ValueErrors and OSErrors)
+        return json_error(422, str(e))
+
+
 async def models_run_download(request: Request) -> Response:
     """A model run to save (POST {"id", "format": "files" | "wide", and of "wide", as shown: "rows"
     (its KCs), "cols" (its odors), "transpose"}), see `matrix_download.model_download`."""
@@ -4538,6 +4551,7 @@ routes = [
     Route("/api/models/baselines", models_baselines),
     Route("/api/models/collections", models_collections),
     Route("/api/models/run", models_run),
+    Route("/api/models/matrices", models_matrices),
     Route("/api/models/run/download", models_run_download, methods=["POST"]),
     Route("/api/models/runs", model_runs_list),
     Route("/api/models/runs", model_runs_create, methods=["POST"]),
