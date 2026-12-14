@@ -51,7 +51,8 @@ def mean_distances(values: np.ndarray, odors: list[int]) -> np.ndarray:
 
 @pytest.fixture
 def kcs(odor_table, tmp_path, monkeypatch):  # noqa: F811
-    """The control flies' and APL output blocked (TNT)'s datasets, as config.APL16_KC_DATASETS."""
+    """The control flies' and APL output blocked (TNT)'s datasets, as config.APL16_KC_DATASETS, and in baseline-noise
+    units, as config.APL16_KC_NOISE_DATASETS."""
     from app import config, odormeta
 
     rows, _, _ = odormeta.parse_sheet("name,abbrev,cid\n2-heptanone,2h,8051\nethyl butyrate,eb,7762\npentyl acetate,pa,12348\n"
@@ -59,9 +60,11 @@ def kcs(odor_table, tmp_path, monkeypatch):  # noqa: F811
     db = odor_table.db
     db.apply_odor_sync(added=odormeta.diff(rows, db.list_odors())["added"], changed=[], deleted=[], source="test", fingerprint="1" * 64,
                        details={}, when="2026-12-14T00:00:00")
-    values = {"on": kc_values(1), "off": kc_values(2)}
+    values = {"on": kc_values(1), "off": kc_values(2), "noise_on": 2 * kc_values(3), "noise_off": 2 * kc_values(4)}
     ids = (insert_kcs(db, tmp_path, values["on"], "ctrl.csv"), insert_kcs(db, tmp_path, values["off"], "tnt.csv"))
+    noise = (insert_kcs(db, tmp_path, values["noise_on"], "ctrl_noise.csv"), insert_kcs(db, tmp_path, values["noise_off"], "tnt_noise.csv"))
     monkeypatch.setattr(config, "APL16_KC_DATASETS", ids)
+    monkeypatch.setattr(config, "APL16_KC_NOISE_DATASETS", noise)
     apl_matrices._data_cache.clear()
     return ids, values
 
@@ -112,9 +115,11 @@ def test_matrices(main, outputs, kcs, tmp_path):  # noqa: F811
         np.fill_diagonal(want, np.nan)
         np.testing.assert_allclose(got, want, rtol=1e-6, atol=1e-6)
         assert d["data"][c]["n_recordings"] == 3
+    # the KC data's response rates under the queue's criterion: above 1.97 baseline-noise SDs (its own datasets)
+    for c, v in (("on", values["noise_on"]), ("acute_off", values["noise_off"])):
         means = (v[0::2] + v[1::2]) / 2
-        rates = [(means[:3, 4 * r: 4 * r + 4] > 1).mean() for r in range(3)]
-        assert d["data"][c]["rate"] == pytest.approx(np.mean(rates))
+        rates = [(means[:3, 4 * r: 4 * r + 4] > 1.968444734024438).mean() for r in range(3)]
+        assert d["data"][c]["rate"] == pytest.approx(np.mean(rates)) and 0 < d["data"][c]["rate"] < 1
     assert (d["data"]["on"]["id"], d["data"]["acute_off"]["id"]) == (on_id, off_id)
     # the model: 1 − cosine across all its KCs of its spike counts (odors 2h, eb, pa of its file's columns 0, 1, 3)
     x = counts(6).to_numpy()[:, [0, 1, 3]]
@@ -132,7 +137,7 @@ def test_matrices(main, outputs, kcs, tmp_path):  # noqa: F811
     assert apl_matrices.kc_data(main.db, on_id, Path(".")) is first
     with main.db.connect() as con:
         con.execute("UPDATE datasets SET data_sha256 = ? WHERE id = ?", ("f" * 64, on_id))
-    assert apl_matrices.kc_data(main.db, on_id, Path(".")) is not first and len(apl_matrices._data_cache) == 2
+    assert apl_matrices.kc_data(main.db, on_id, Path(".")) is not first and len(apl_matrices._data_cache) == 4
 
 
 def test_matrices_refused(main, outputs, kcs, monkeypatch):  # noqa: F811
@@ -145,6 +150,10 @@ def test_matrices_refused(main, outputs, kcs, monkeypatch):  # noqa: F811
     assert status == 422 and "not a model's APL-on run" in d["error"]
     assert call(main.models_matrices, params={"id": top + "claw_sp0.05_k0_x_on_spike_counts.parquet"})[0] == 404  # (no acute_off)
     assert call(main.models_matrices, params={"id": top + "nope_on_spike_counts.parquet"})[0] == 404
+    # without the KC data in baseline-noise units, no response rates of it (rather than by another criterion)
+    monkeypatch.setattr(config, "APL16_KC_NOISE_DATASETS", (996, 997))
+    status, d = call(main.models_matrices, params={"id": top + "claw_sp0.05_k0_on_spike_counts.parquet"})
+    assert status == 200 and d["data"]["on"]["rate"] is None and d["data"]["acute_off"]["rate"] is None and d["model"]["on"]["rate"] > 0
     monkeypatch.setattr(config, "APL16_KC_DATASETS", (998, 999))
     status, d = call(main.models_matrices, params={"id": top + "claw_sp0.05_k0_on_spike_counts.parquet"})
     assert status == 404 and "998" in d["error"]

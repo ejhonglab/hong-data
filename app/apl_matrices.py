@@ -18,8 +18,10 @@ within 1 log10 unit of it (Tom's rule for the queue: the model's paa, euc and -a
 APL16 panel). Its statistics are the Summary's: the KC data's mean difference, and of the model's difference, its
 root mean squared difference from the KC data's per pair (the APL-effect loss), its mean and ρ (Spearman) with the KC
 data's, over the pairs shown. Response rates: of the model, its KC-odor pairs with at least its ``n_spikes_for_response``
-spikes; of the KC data, those with a trial mean above 1 z (Yang's criterion), the mean over recordings, each over the
-odors shown.
+spikes; of the KC data, the queue's criterion of record (its realism bands'): KC-odor pairs whose trial mean is above
+`config.APL16_NOISE_THRESHOLD` in units of the KC's baseline noise (the datasets of `config.APL16_KC_NOISE_DATASETS`: the
+same recordings, KCs and trials), the mean over recordings, each over the odors shown (over all 16: the queue's 0.068
+and 0.156, to 3e-6). Without those datasets the KC data's response rates are not given, rather than by another criterion.
 
 The KC data's per-recording distances are computed once per dataset (and again when its data change), then kept.
 """
@@ -37,7 +39,6 @@ import pandas as pd
 from . import compare, config, model_data
 from .odormeta import OdorIndex
 
-RESPONSE_Z = 1.0  # a KC responds to an odor in the KC data above this trial mean (whole-recording z: Yang's criterion)
 STAND_IN_LOG10 = 1.0  # the most a model's odor's concentration (log10) may differ from the KC data's for it to stand in
 ON, OFF = "on", "acute_off"  # the conditions of a model's runs read
 SOLVENTS = ("pfo", "solvent")  # odors of the KC data not named as left out of a model's runs (its solvent control)
@@ -46,15 +47,15 @@ _lock = threading.Lock()
 _data_cache: dict[tuple, dict] = {}
 
 
-def kc_data(db, ds_id: int, datasets_dir: Path) -> dict:
+def kc_data(db, ds_id: int, datasets_dir: Path, threshold: float = np.inf) -> dict:
     """A dataset of KCs as the matrices use it: its ``odors`` (Compare's rows: ``odor``, ``odor_id``, ``log10_conc``,
     ``chem``), ``dist`` (recordings × odors × odors: 1 − the cosine similarity across each recording's KCs of their
-    trial-mean responses), ``frac`` (recordings × odors: the fraction of its KCs above `RESPONSE_Z`), ``title`` and
-    ``id``; kept once read, until its data change. LookupError if there is no such dataset."""
+    trial-mean responses), ``frac`` (recordings × odors: the fraction of its KCs whose trial mean is above `threshold`),
+    ``title`` and ``id``; kept once read, until its data change. LookupError if there is no such dataset."""
     ds = db.get_dataset(ds_id)
     if ds is None:
         raise LookupError(f"dataset {ds_id} (Yang's APL16 KC data) is not in olfdb")
-    key = (ds_id, ds.get("data_sha256"))
+    key = (ds_id, ds.get("data_sha256"), threshold)
     with _lock:
         if key in _data_cache:
             return _data_cache[key]
@@ -70,7 +71,7 @@ def kc_data(db, ds_id: int, datasets_dir: Path) -> dict:
             x = np.nan_to_num(values[:, js])
             norms = np.linalg.norm(x, axis=1)
             dist.append(1 - (x @ x.T) / np.outer(norms, norms))
-            frac.append((x > RESPONSE_Z).mean(axis=1))
+            frac.append((x > threshold).mean(axis=1))
     out = {"id": ds_id, "title": ds["title"], "odors": d["rows"], "dist": np.array(dist), "frac": np.array(frac)}
     with _lock:
         for k in [k for k in _data_cache if k[0] == ds_id]:
@@ -167,6 +168,27 @@ def _runs(info: dict) -> tuple[dict, dict]:
     return run, off
 
 
+def _same(odor: dict, odors: list[dict]) -> Optional[int]:
+    """The index in `odors` (a dataset's) of `odor` (another's): the same chemical at the same concentration; else None."""
+    return next((j for j, o in enumerate(odors) if o.get("odor_id") is not None and o.get("odor_id") == odor.get("odor_id")
+                 and o.get("log10_conc") == odor.get("log10_conc")), None)
+
+
+def _noise_rates(db, datasets_dir: Path, odors: list[dict]) -> dict:
+    """The KC data's response rates (``on``, ``acute_off``) over `odors` under the queue's criterion of record (module
+    docstring); None for a dataset missing or without one of them."""
+    out = {}
+    for c, ds_id in zip((ON, OFF), config.APL16_KC_NOISE_DATASETS):
+        try:
+            d = kc_data(db, ds_id, datasets_dir, config.APL16_NOISE_THRESHOLD)
+        except LookupError:
+            out[c] = None
+            continue
+        idx = [_same(o, d["odors"]) for o in odors]
+        out[c] = float(d["frac"][:, idx].mean()) if idx and None not in idx and len(d["frac"]) else None
+    return out
+
+
 def matrices(db, run_id: str, index: OdorIndex, datasets_dir: Path, root: Optional[Path] = None) -> dict:
     """The matrices of a model's APL-on run (its id, as /api/models/run takes it) and its acute APL-off run, under the KC
     data's (module docstring), for the Models tab to draw.
@@ -175,8 +197,8 @@ def matrices(db, run_id: str, index: OdorIndex, datasets_dir: Path, root: Option
         dict with ``id`` and ``off_id`` (its runs'), ``file`` and ``off_file`` (theirs as their folder has them), ``odors``
         (those shown: `match_odors`' ``shown``, with their indices dropped), ``left_out`` (the model's odors not shown,
         `match_odors`'), ``data_left_out`` (the KC data's odors not in the model's runs: their names), ``data`` (``on``
-        and ``off``: each ``id``, ``title``, ``n_recordings``, ``rate`` and ``dist``, odors × odors, None where there is
-        none), ``model`` (``on`` and ``off``: each ``rate`` and ``dist``; ``n_spikes``, its criterion of a response, and
+        and ``off``: each ``id``, ``title``, ``n_recordings``, ``rate`` (`_noise_rates`') and ``dist``, odors × odors,
+        None where there is none), ``model`` (``on`` and ``off``: each ``rate`` and ``dist``; ``n_spikes``, its criterion of a response, and
         where it is from) and ``stats`` (`effect_stats`'). LookupError (no such run, no KC data), ValueError (not an
         APL-on run, or its runs' odors differ).
     """
@@ -195,16 +217,15 @@ def matrices(db, run_id: str, index: OdorIndex, datasets_dir: Path, root: Option
     on_ds, off_ds = config.APL16_KC_DATASETS
     data = {c: kc_data(db, ds, datasets_dir) for c, ds in ((ON, on_ds), (OFF, off_ds))}
     shown, left_out = match_odors(model_odors, data[ON]["odors"])
-    # (the odors of APL output blocked (TNT)'s dataset as the control flies' are: the same chemical at the same concentration)
     where_off = []
     for s in list(shown):
-        d = data[ON]["odors"][s["data"]]
-        j = next((j for j, o in enumerate(data[OFF]["odors"]) if o.get("odor_id") == d.get("odor_id") and o.get("log10_conc") == d.get("log10_conc")), None)
+        j = _same(data[ON]["odors"][s["data"]], data[OFF]["odors"])
         if j is None:
             shown.remove(s)
             left_out.append({"label": s["label"], "odor": s["model_odor"], "why": "not in APL output blocked (TNT)'s data"})
         else:
             where_off.append(j)
+    rates = _noise_rates(db, datasets_dir, [data[ON]["odors"][s["data"]] for s in shown])
     mi = [s["model"] for s in shown]
     n_spikes = (info["model"].get("n_spikes") or {}).get("value")
     out_model = {}
@@ -218,7 +239,7 @@ def matrices(db, run_id: str, index: OdorIndex, datasets_dir: Path, root: Option
         with np.errstate(invalid="ignore"):
             dist = np.nanmean(d["dist"][:, idx][:, :, idx], axis=0) if len(d["dist"]) else np.full((len(idx), len(idx)), np.nan)
         out_data[c] = {"id": d["id"], "title": d["title"], "n_recordings": int(len(d["dist"])), "dist": dist,
-                       "rate": float(d["frac"][:, idx].mean()) if len(d["frac"]) and idx else None}
+                       "rate": rates[c]}
     for m in (out_model, out_data):
         for c in (ON, OFF):
             np.fill_diagonal(m[c]["dist"], np.nan)

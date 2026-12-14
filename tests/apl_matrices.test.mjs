@@ -39,18 +39,18 @@ const d = {
   odors: [{ label: '2h', model_odor: '2h @ -3', data_odor: '2h @ -3', stand_in: false }],
   left_out: [{ label: 'aa', odor: 'aa @ -3', why: "not in the KC data's panel" }, { label: 'va', odor: 'va @ -3', why: "not in the KC data's panel" }],
   data_left_out: ['paa', 'euc'],
-  data: { on: { id: 20, n_recordings: 11, rate: 0.0683 }, acute_off: { id: 19, n_recordings: 8, rate: 0.1504 } },
+  data: { on: { id: 20, n_recordings: 11, rate: 0.0683 }, acute_off: { id: 19, n_recordings: 8, rate: 0.1557 } },
   model: { on: { rate: 0.1 }, acute_off: { rate: 0.21 }, n_spikes: { value: 2 } },
 };
 let n = notes(d, esc, 'F-N_x4_apl16_real');
 assert.equal(n.length, 3);
 assert.match(n[0], /11 recordings of the\s+control flies and the 8 of APL output blocked \(TNT\) \(olfdb datasets 20 and 19/);
-assert.match(n[1], /the model's 0\.100 \/ 0\.210\s+\(KC-odor pairs with at least 2 spikes\); the KCs', control flies \/\s+APL output blocked \(TNT\), 0\.068 \/ 0\.150/);
+assert.match(n[1], /^Response rate with APL on \/ off, over the odors shown: the model's 0\.100 \/ 0\.210\s+\(KC-odor pairs with at least 2 spikes\); the KCs', control flies \/\s+APL output blocked \(TNT\), 0\.068 \/ 0\.156\s+\(trial mean above 1\.97 baseline-noise SDs, the queue's criterion/);
 assert.match(n[2], /Shown: the 1 odors both have\. Left out: of this model's odors, aa, va \(not in the KC data's panel\); and of the KC data's, paa, euc/);
 assert.match(n[2], /<code>F-N_x4_apl16_real<\/code>/);
 n = notes({ ...d, left_out: [], data_left_out: [], odors: [...d.odors, { label: 'paa', model_odor: 'paa @ -4', data_odor: 'paa @ -3', stand_in: true }],
-  model: { ...d.model, n_spikes: null } }, esc);
+  model: { ...d.model, n_spikes: null }, data: { on: { ...d.data.on, rate: null }, acute_off: { ...d.data.acute_off, rate: null } } }, esc);
 assert.equal(n.length, 3);
-assert.match(n[1], /its response criterion is not recorded/);
+assert.match(n[1], /its response criterion is not recorded\)\.$/);  // (no KC data's response rates: not given by another criterion)
 assert.match(n[2], /^† The model's input of paa is ORN data at another concentration than the\s+flies', within 1 log10 unit of it \(paa @ -4 for paa @ -3\)/);
 console.log('ok');

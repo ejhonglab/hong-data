@@ -63,9 +63,10 @@ export function notes(d, esc, twin = null) {
     buttons of the stage-target experiments show the mean over their wirings).`);
   const n = d.model.n_spikes?.value;
   const rate = (v) => (v == null ? '—' : v.toFixed(3));
+  const kcs = on.rate != null && off.rate != null ? `; the KCs', control flies / APL output blocked (TNT), ${rate(on.rate)} / ${rate(off.rate)}
+    (trial mean above 1.97 baseline-noise SDs, the queue's criterion; the mean over recordings)` : '';
   out.push(`Response rate with APL on / off, over the odors shown: the model's ${rate(d.model.on.rate)} / ${rate(d.model.acute_off.rate)}
-    (${n != null ? `KC-odor pairs with at least ${fmtNum(n)} spikes` : 'its response criterion is not recorded'}); the KCs', control flies /
-    APL output blocked (TNT), ${rate(on.rate)} / ${rate(off.rate)} (trial mean above 1 z, the mean over recordings).`);
+    (${n != null ? `KC-odor pairs with at least ${fmtNum(n)} spikes` : 'its response criterion is not recorded'})${kcs}.`);
   const stand = d.odors.filter((o) => o.stand_in);
   if (stand.length) {
     out.push(`${STAND_IN} The model's input of ${stand.map((o) => esc(o.label)).join(', ')} is ORN data at another concentration than the

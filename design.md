@@ -924,6 +924,9 @@ between the frontend and the server. Using the app is described in
   blocked (TNT), their difference) above the model's (APL on, acute APL off, their difference),
   each 1 − the cosine similarity of two odors' responses across KCs, on the Summary's scales
   (viridis from 0 to 1; one diverging scale for both rows' differences) and with its statistics.
+  The KC data's response rates are by the queue's criterion of record (a trial mean above 1.97
+  baseline-noise SDs, from datasets 23 and 22: its 0.068 and 0.156 over the 16 odors), or not
+  given at all where those datasets are missing, rather than by another criterion.
   The KC data's is the queue's own matrix (per recording, of trial means, the mean over
   recordings: reproduced from datasets 20 and 19 to 1e-9), the model's its raw readout of spike
   counts, as the Summary's buttons read them, not the calibrated one; on E14's base model the

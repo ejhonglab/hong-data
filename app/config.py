@@ -40,6 +40,10 @@ ODOR_TEMPLATE = ROOT / "config" / "odor_sheet_template.csv"
 # Yang's APL16 KC data (whole-recording z), above a collection's model's Matrices in the Models tab (apl_matrices.py): the
 # datasets of the control flies (TNT3c), then of APL output blocked (TNT)
 APL16_KC_DATASETS = tuple(int(x) for x in os.environ.get("OLFDB_APL16_KC_DATASETS", "20,19").split(","))
+# ... and the same recordings in units of each KC's baseline noise, whose KCs respond above APL16_NOISE_THRESHOLD: the
+# KC-remapping queue's response criterion of record (its data-target registry's noise_threshold), for their response rates
+APL16_KC_NOISE_DATASETS = tuple(int(x) for x in os.environ.get("OLFDB_APL16_KC_NOISE_DATASETS", "23,22").split(","))
+APL16_NOISE_THRESHOLD = 1.968444734024438
 
 # the lab NAS as mounted on the server; users' data folders are given relative to it
 TENSOR_ROOT = Path(os.environ.get("OLFDB_TENSOR_ROOT", "/local/tensor"))
