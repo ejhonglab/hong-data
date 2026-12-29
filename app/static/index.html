@@ -1583,7 +1583,7 @@ try {
           <button type="button" class="btn small player-fit" title="Fit the image to the window (or double-click it)">Fit screen</button>
           <span class="player-pixel muted"></span>
         </div>
-        <p class="player-keys">Space: play / pause · ←/→: time (with Shift: ×10) · ↑/↓: plane · M: max projection · P: plot the ROI chosen's response to each odor (Alt+P: add it to the plot) · click on or in an ROI: choose it · A: add an ROI (a prediction's) · R: rename the ROI chosen · Shift+A: auto contrast (again: more) · Shift+R: reset contrast · O: odor names · F: fit screen · drag to move, wheel to zoom (over a slider: to step it)</p>
+        <p class="player-keys">Space: play / pause · ←/→: time (with Shift: ×10) · ↑/↓: plane · M: max projection · P: plot the ROI chosen's response to each odor (Alt+P: add it to the plot) · click on or in an ROI: choose it · A: add an ROI (a prediction's) · R: rename the ROI chosen · Delete or Backspace: delete it, on its plane · Shift+A: auto contrast (again: more) · Shift+R: reset contrast · O: odor names · F: fit screen · drag to move, wheel to zoom (over a slider: to step it)</p>
       </div>
     </div>
     <aside class="player-rois" aria-label="Brightness and contrast, and ImageJ ROIs">
@@ -1624,11 +1624,12 @@ try {
         <div class="player-edit-row">
           <button type="button" class="btn small player-add-roi" title="Draw a new ROI on the plane shown (A), as with ImageJ's polygon tool: click at each corner, then double-click, click the first corner again or press Enter to close it (Backspace: the last corner again, Esc: none). It is numbered, then named as you type (Enter; Esc keeps the number).">Add ROI</button>
           <button type="button" class="btn small player-rename-roi" title="Rename the ROI chosen on every plane it is on (R): not to a name another ROI has. Numbered ROIs are then numbered again, from 0 (as imagej_macros' N).">Rename</button>
+          <button type="button" class="btn small player-delete-roi" title="Delete the ROI chosen, on the plane shown only (Delete or Backspace, as in ImageJ). Undo (Ctrl+Z) brings it back.">Delete</button>
         </div>
         <p class="player-edit-status small" aria-live="polite"></p>
         <details class="player-edit-help-box"><summary>Edit controls</summary>
         <p class="player-edit-help muted small">Click an edited ROI to choose it; then drag its points, or drag from inside it to move all of it. Shift-click a point
-          to add one beside it, Alt-click (or Ctrl-click) one to delete it, as in ImageJ. Double-click a predicted ROI's name on the image
+          to add one beside it, Alt-click (or Ctrl-click) one to delete it, as in ImageJ. Delete (or Backspace) deletes the ROI chosen, on its plane only. Double-click a predicted ROI's name on the image
           for what naming it cost.<br>Each change is saved at once, beside the ROIs as predicted, which
           stay as they are.</p>
         </details>

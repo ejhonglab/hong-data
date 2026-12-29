@@ -1144,6 +1144,15 @@ between the frontend and the server. Using the app is described in
   are found: comparisons are of every recording. A movie's trials (odors by frame) are
   al_analysis' `trial_frames_and_odors.json` next to it; a raw movie has its recording's
   from the motion-corrected data, the frames being the same.
+- **A fly's dF/F images are put together from its recordings', not read from al_analysis'
+  `*_dff_concat.tif`** (`trial_dff.compute_fly`): those are in the order recorded, and only of the
+  recordings registered together, while ROIs are looked at beside `P`'s plot, which has all of them,
+  diagnostics first. Both use `extract.recordings` and `roi_responses.order`, so the plot's columns
+  and the images are one order. Whoever made each recording's `trial_dff.tif`, its numbers are kept
+  as they are; but if any recording has none, all are computed here, so that two ways of computing
+  dF/F are never side by side in one movie. al_analysis' files are looked for next to the movie as
+  listed: its movies are links into `suite2p/`, and following them first hid every one of those files
+  until 2026-12-29.
 - **The movie player's ROIs are told apart on the server** (`movies.roi_kind`), by the
   rules an upload names glomeruli by (`config/glomeruli.txt`, several joined by `/`, a
   `_t<n>` suffix removed: Sam's mark of a name not certain, kept apart as tentative),
@@ -2293,7 +2302,8 @@ app/sandbox.py     folders the server may read and write (Admin tab): settings, 
 app/filelog.py     the files the server has read and written in its own folders (Admin tab), paths on the server
 app/backup.py      backups of the database and files into a folder the server may write (Admin tab)
 app/movies.py      a dataset's movies on tensor: finding them, reading their planes, their ImageJ ROIs
-app/trial_dff.py   each trial's dF/F image of a movie, and each odor's mean: al_analysis', or made in the background
+app/trial_dff.py   each trial's dF/F image of a movie, and each odor's mean: al_analysis', or made in the background;
+                   of a fly, all its recordings', in the order of the player's P
 app/roi_responses.py  an ImageJ ROI's mean response to each odor in its fly's recordings (the player's P), reading only what it needs
 app/movie_memory.py   the movies of open players' flies, held in memory for those plots (a few slots, set in the Admin tab)
 config/odor_sheet_template.csv   odor sheet columns, with the odors from the thesis tables

@@ -1458,7 +1458,8 @@ async def movie_trials(request: Request) -> Response:
 async def movie_trial_dff(request: Request) -> Response:
     """Each trial's dF/F image of movies, and each odor's mean (`trial_dff`): {"movies": [{"path", "trials"}] (a movie
     and its trials file, on the server), "first": the path of one to compute before the others}. Returns of each its
-    images' paths and how they are coming (`trial_dff.status`); those not there yet are computed in the background."""
+    images' paths and how they are coming (`trial_dff.status`; of a fly's concatenated movie, with what each time point
+    is: ``about``); those not there yet are computed in the background."""
     body = await request.json()
     items = body.get("movies") if isinstance(body, dict) else None
     if not isinstance(items, list) or len(items) > 500 or not all(isinstance(i, dict) for i in items):
@@ -1467,12 +1468,13 @@ async def movie_trial_dff(request: Request) -> Response:
     def run():
         ok = []
         for i in items:
-            m = _server_file(i.get("path"), movies.TIFF_SUFFIXES)
+            _server_file(i.get("path"), movies.TIFF_SUFFIXES)
             t = _server_file(i.get("trials"), (".json",))
-            ok.append({"path": str(m), "trials": str(t), "asked": i.get("path")})
-        first = body.get("first")
-        first = next((o["path"] for o in ok if o["asked"] == first), None)
-        return trial_dff.status([{"path": o["path"], "trials": o["trials"]} for o in ok], first), ok
+            # (the path as listed: al_analysis' images are next to the movie's link, not to what it links to)
+            ok.append({"path": os.path.normpath(i["path"]), "trials": str(t), "asked": i["path"]})
+        first = next((o["path"] for o in ok if o["asked"] == body.get("first")), None)
+        return trial_dff.status([{"path": o["path"], "trials": o["trials"]} for o in ok], first,
+                                extract.stimulus_folders(db, config.TENSOR_ROOT), _movie_check), ok
 
     st, ok = await run_in_threadpool(run)
     return JSONResponse({"movies": [{**s, "path": o["asked"]} for s, o in zip(st, ok)]})

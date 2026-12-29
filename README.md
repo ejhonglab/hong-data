@@ -389,10 +389,17 @@ reason, unknown ROI names, duplicate columns, non-numeric cells, ...).
   `mocorr_concat.tif`, has that recording) are its dF/F images, to show as a movie: *each trial*
   (one image per trial, its dF/F averaged over the first 2 volumes from the odor's onset,
   F0 the mean before it) and *each odor* (the mean of its trials), each named by its odor
-  as it is shown. They are al_analysis' own (`trial_dff.tif`, `trialmean_dff.tif`, or
-  `*_concat.tif` for a fly's movie) where those are as new as the movie, else made on the
+  as it is shown. They are the recording's own analysis' (`trial_dff.tif`, `trialmean_dff.tif`)
+  where those are as new as the movie, else made on the
   server, as al_analysis makes them, in the background (a bar under the movie while they
-  are; the movie chosen first), and kept for next time. The ROI list's box (what is
+  are; the movie chosen first), and kept for next time. Which of the two is said under them:
+  a fork of al_analysis may compute dF/F otherwise (Sam's takes the largest of 3 volumes, and
+  F0 from the odor's first trial), so the two can look different.
+  Under a fly's concatenated movie they are of all its recordings, diagnostic panels first, in
+  the order `P` plots an ROI's responses in (below), and *each odor* is what the player opens
+  with where ROIs are drawn on that movie (once made, when the movie is first opened: up to
+  about 10 s). A recording not registered with the others (not in `mocorr_concat.tif`) is
+  marked so over its images, as it may be shifted against the ROIs. The ROI list's box (what is
   shown, of which sources), and in a prediction its editing help and the look's status,
   are folded away to begin with; searching the ROIs finds them on every plane, each with
   its plane, which choosing it shows.
@@ -945,7 +952,9 @@ reason, unknown ROI names, duplicate columns, non-numeric cells, ...).
   back a corner, Esc stops). By default (Settings, *Display*) a click outside every ROI
   starts one too, as in ImageJ. A new ROI is numbered, then named as you type (Enter; Esc
   keeps the number). `R` (or *Rename*) renames the ROI chosen on every plane it is on,
-  refusing a name another ROI has. After either, numbered ROIs are numbered again from 0 by
+  refusing a name another ROI has. `Delete` or Backspace (as in ImageJ; or the *Delete*
+  button) deletes the ROI chosen, on its plane only and without asking (*Undo* brings it
+  back). After adding or renaming one, numbered ROIs are numbered again from 0 by
   plane (as imagej_macros' `N`), one over several planes keeping one number. Such ROIs'
   names no longer say their labels, so a later NMF merge leaves them as they are, and what
   their names cost is not shown. Double-clicking a predicted ROI's name on the image opens

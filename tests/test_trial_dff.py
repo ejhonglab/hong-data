@@ -9,8 +9,9 @@ import numpy as np
 import pytest
 import tifffile
 
-from app import config, trial_dff
+from app import config, extract, movies, roi_responses, trial_dff
 from tests.test_fits import call
+from tests.test_roi_responses import DIAG, PANEL, fly
 from tests.test_tensor import main, root  # noqa: F401 (fixtures)
 
 
@@ -70,3 +71,120 @@ def test_api(main, root, rec):  # noqa: F811
     labels = call(main.movie_trials, query={"path": item["trials"], "by": "odors"})[1]["trials"]
     assert [x["odor"] for x in labels] == ["o0 @ -3", "o1 @ -3"]
     assert call(main.movie_trial_dff, method="POST", body={"movies": "x"})[0] == 400
+
+
+def link(d, name):
+    """A recording's movie moved into a suite2p folder and linked to from its own, as al_analysis leaves it."""
+    (d / "suite2p").mkdir(exist_ok=True)
+    real = d / f"suite2p/{name}.tif"
+    (d / name / "mocorr.tif").rename(real)
+    (d / name / "mocorr.tif").symlink_to(f"../suite2p/{name}.tif")
+    return real
+
+
+def test_own_of_linked_movie(main, root, tmp_path, monkeypatch):  # noqa: F811
+    """al_analysis' images are found next to the movie as listed, though it links into the suite2p folder."""
+    monkeypatch.setattr(config, "DATA_DIR", tmp_path / "data")
+    d = fly(root, concat=False)
+    link(d, PANEL)
+    for n in trial_dff.OWN[False]:
+        tifffile.imwrite(d / PANEL / n, np.zeros((1, 2, 5, 6), np.float32))
+    item = {"path": str(d / PANEL / "mocorr.tif"), "trials": str(d / PANEL / movies.TRIALS)}
+    got = call(main.movie_trial_dff, method="POST", body={"movies": [item]})[1]["movies"][0]
+    assert got["status"] == "ready" and got["source"] == "al_analysis" and got["trials"] == str(d / PANEL / "trial_dff.tif")
+    assert got["path"] == item["path"] and got["about"] is None
+
+
+@pytest.fixture
+def two(tmp_path, monkeypatch):
+    """A fly of two recordings, the panel's first by name, and each one's trials' images, as the site computes them."""
+    monkeypatch.setattr(config, "DATA_DIR", tmp_path / "data")
+    d = fly(tmp_path)
+    (d / DIAG).rename(d / "z_diag")
+    each = {}
+    for n in ("z_diag", PANEL):
+        f = trial_dff.compute(d / n / "mocorr.tif", d / n / movies.TRIALS)
+        each[n] = tifffile.imread(f["trials"])
+    return d, each
+
+
+def about(f):
+    with open(f["about"]) as fh:
+        return json.load(fh)
+
+
+def test_fly_order(two):
+    """Every recording's trials, in the order of the plot of an ROI's responses (diagnostics first), whatever theirs is."""
+    d, each = two
+    f = trial_dff.compute_fly(d / movies.CONCAT)
+    assert f["ready"] and f["source"] == "computed"
+    a, got, means = about(f), tifffile.imread(f["trials"]), tifffile.imread(f["odors"])
+    plot = roi_responses.compute(d / movies.CONCAT, None, d / "z_diag" / movies.ROISET, 1, "DM2", 2, [], lambda p: p)
+    names = {n: {t["recorded"]: " + ".join(t["odors"]) for t in extract.read_trials(d / n / movies.TRIALS)} for n in each}
+    shown = {"glomeruli_diagnostics": names["z_diag"], "megamat": names[PANEL]}
+    assert [(x["panel"], shown[x["panel"]][x["odor"]]) for x in a["odors"]] == [(c["panel"], c["odor"]) for c in plot["columns"]]
+    assert [x["panel"] for x in a["trials"]] == ["glomeruli_diagnostics"] * 4 + ["megamat"] * 4
+    assert len(got) == len(a["trials"]) == 8 and len(means) == len(a["odors"]) == 4 and got.dtype == np.float32
+    k = 0
+    for o, mean in zip(a["odors"], means):
+        name = {"glomeruli_diagnostics": "z_diag", "megamat": PANEL}[o["panel"]]
+        of = [i for i, t in enumerate(extract.read_trials(d / name / movies.TRIALS)) if t["recorded"] == o["odor"]]
+        assert np.array_equal(got[k:k + len(of)], each[name][of]) and np.allclose(mean, each[name][of].mean(0), atol=1e-6)
+        assert [x["odor"] for x in a["trials"][k:k + len(of)]] == [o["odor"]] * len(of)
+        k += len(of)
+    assert [x["start"] for x in a["trials"]] == list(range(8)) and not a["left_out"]
+
+
+def test_fly_own(two):
+    """al_analysis' images are taken if every recording has them as new as its movie, else none are."""
+    d, each = two
+    for n, x in each.items():
+        tifffile.imwrite(d / n / "trial_dff.tif", x + 1)
+    f = trial_dff.compute_fly(d / movies.CONCAT)
+    assert f["source"] == about(f)["source"] == "al_analysis"
+    own = tifffile.imread(f["trials"])
+    old = os.stat(d / PANEL / "mocorr.tif").st_mtime - 100
+    os.utime(d / PANEL / "trial_dff.tif", (old, old))
+    f = trial_dff.files(d / movies.CONCAT)
+    assert f["source"] == "computed" and not f["ready"]  # (made again: what it is made from changed)
+    f = trial_dff.compute_fly(d / movies.CONCAT)
+    assert np.allclose(own, tifffile.imread(f["trials"]) + 1, atol=1e-5)
+    # a file that is not of the recording's trials: computed too, and said to be
+    os.utime(d / PANEL / "trial_dff.tif")
+    tifffile.imwrite(d / PANEL / "trial_dff.tif", each[PANEL][:-1])
+    f = trial_dff.compute_fly(d / movies.CONCAT)
+    assert f["source"] == "al_analysis" and about(f)["source"] == "computed"
+    assert trial_dff.status([{"path": str(d / movies.CONCAT), "trials": ""}])[0]["source"] == "computed"
+
+
+def test_fly_unregistered_and_left_out(two):
+    """A recording not in the concatenated movie is shown, said not to be registered; one of another size is left out."""
+    d, _ = two
+    link(d, "z_diag")
+    (d / movies.CONCAT).unlink()
+    (d / "suite2p/mocorr_concat.tif").write_bytes(b"")
+    (d / movies.CONCAT).symlink_to("suite2p/mocorr_concat.tif")
+    a = about(trial_dff.compute_fly(d / movies.CONCAT))
+    assert {x["panel"]: x["registered"] for x in a["odors"]} == {"glomeruli_diagnostics": True, "megamat": False}
+    small = tifffile.imread(d / PANEL / "mocorr.tif")[..., :-1]
+    tifffile.imwrite(d / PANEL / "mocorr.tif", small, imagej=True, metadata={"axes": "TZYX"})
+    a = about(trial_dff.compute_fly(d / movies.CONCAT))
+    assert a["recordings"] == ["z_diag"] and len(a["left_out"]) == 1 and a["left_out"][0].startswith(PANEL)
+
+
+def test_fly_api(main, root, tmp_path, monkeypatch):  # noqa: F811
+    monkeypatch.setattr(config, "DATA_DIR", tmp_path / "data")
+    d = fly(root)
+    (d / movies.TRIALS).write_text((d / DIAG / movies.TRIALS).read_text())
+    item = {"path": str(d / movies.CONCAT), "trials": str(d / movies.TRIALS)}
+    # (made only for the movie shown, not of every fly listed)
+    ask = lambda first: call(main.movie_trial_dff, method="POST", body={"movies": [item], "first": first})[1]["movies"][0]  # noqa: E731
+    assert ask(None)["status"] == "unasked"
+    for _ in range(200):
+        s = ask(item["path"])
+        if s["status"] not in ("queued", "running"):
+            break
+        time.sleep(0.05)
+    assert s["status"] == "ready", s
+    assert [x["panel"] for x in s["about"]["odors"]] == ["glomeruli_diagnostics"] * 2 + ["megamat"] * 2
+    assert call(main.movie_info, query={"path": s["odors"]})[1]["t"] == 4

@@ -34,6 +34,7 @@ const NMF_STAGES = { load: 'reading the fly', register: 'registering the atlas t
 const NMF_POLL_MS = 2000;
 // each trial's dF/F image of a movie, and each odor's mean (trial_dff.py): how often their making is asked after, and what they are called
 const DFF_POLL_MS = 2000;
+const DFF_FIRST_MS = 3000; // how long opening the player waits to hear whether a fly's are there, to open with them
 const DFF_NAMES = { trials: 'dF/F, each trial', odors: 'dF/F, each odor (mean of its trials)' };
 const HANDLE = 6; // the side of an edited ROI's points' handles, and how near one the pointer takes hold of it (CSS pixels)
 const CLICK = 3; // how far the pointer may move between press and release for it to be a click, not a drag
@@ -148,6 +149,7 @@ export class MoviePlayer {
     this.renaming = null; // the ROI being renamed: { from, z } (`_startRename`)
     this.$('.player-add-roi').addEventListener('click', () => (this.draw ? this._cancelDraw() : this._startDraw()));
     this.$('.player-rename-roi').addEventListener('click', () => this._startRename());
+    this.$('.player-delete-roi').addEventListener('click', () => this._deleteRoi());
     const box = this.$('.player-rename'), input = this.$('.player-rename-input');
     box.addEventListener('submit', (e) => { e.preventDefault(); this._finishRename(); });
     input.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); this._closeRename(); } });
@@ -203,9 +205,8 @@ export class MoviePlayer {
         + (only ? `<h4 class="player-unmatched">${ONLY[k]}</h4>${only}` : '');
     });
     this.$('.player-list').innerHTML = groups.join('');
-    this._dffInit();
-    const first = this.movies[0];
-    if (first) this.load(first);
+    const asked = this._dffInit();
+    if (this.movies[0]) this._openFirst(asked);
     else this._clearMovie(`No ${kind === 'raw' ? 'raw' : 'motion-corrected'} movies were found for this dataset.`);
   }
 
@@ -233,8 +234,8 @@ export class MoviePlayer {
       m.rois ? ' · manual ROIs' : ''}${m.trials ? ' · odors' : ''}</span>${m.recordings
       ? `<span class="player-item-recs">${this.esc(this._registered(m))}</span>` : ''}</button>`).join('')
       : '<p class="muted small">No image of this fly was found.</p>';
-    this._dffInit();
-    if (this.movies[0]) this.load(this.movies[0]);
+    const asked = this._dffInit();
+    if (this.movies[0]) this._openFirst(asked);
   }
 
   // a dataset's movies (null), or a prediction's ('prediction': only the ROIs of the plane shown,
@@ -253,6 +254,27 @@ export class MoviePlayer {
     if (!pred) { this.edit = null; this.nmf = null; this.refined = null; }
     this.base = null;
     this.hoverHandle = -1;
+  }
+
+  // What the player opens with, once it has asked how the dF/F images are coming (`asked`): each odor's of all the
+  // recordings of the first movie's fly, where ROIs are drawn on it; until those are made, the first movie, and they
+  // take its place when they are (`_dffAsk`), if nothing was done in the player meanwhile.
+  async _openFirst(asked) {
+    const i = this.movies.findIndex((m) => m.recordings && (m.rois || m.predicted)), id = this.loadId, d = this.dff;
+    const wanted = d?.items.some((x) => x.i === i) && (this.mode === 'prediction' || i === 0) ? i : -1;
+    if (wanted >= 0) {
+      await Promise.race([asked, sleep(DFF_FIRST_MS)]);
+      if (d !== this.dff || id !== this.loadId || !this.el.open) return; // (closed, or another movie chosen, meanwhile)
+      if (d.status.get(this.movies[i].path)?.status === 'ready') { this._loadDff(i, 'odors'); return; }
+    }
+    this.load(this.movies[0]);
+    if (wanted >= 0) d.first = { i, id: this.loadId };
+  }
+
+  // whether the movie opened with (`_openFirst`) is still as it opened
+  _untouched(first) {
+    return first.id === this.loadId && (!this.movie || (this.t === 0 && this.z === 0 && !this.maxProj)) && !this.playing && this.selectedRoi == null
+      && !this.draw && !this.renaming && !this.edit?.drag && !this.edit?.hist?.canUndo && !this.plot.rows.length;
   }
 
   // the recordings in a fly's movie of them registered together, as said in the list
@@ -346,7 +368,15 @@ export class MoviePlayer {
   // the movie's trials (al_analysis' trial_frames_and_odors.json), to name the odor of each over it
   async _loadTrials(path, id) {
     let res;
-    const by = this.movie?.dff ? `&by=${this.movie.dff.by}` : '';
+    const { by: dffBy, about } = this.movie?.dff || {}, by = dffBy ? `&by=${dffBy}` : '';
+    if (about) { // (a fly's dF/F images: in an order of their own, which came with them)
+      this.trials = about[dffBy];
+      this.$('.player-odors-row').hidden = !this.trials.length;
+      this.$('.player-odors-row').title = `Of ${about.recordings.join(', ')}`;
+      this.$('.player-warnings').textContent = about.left_out.length ? `Left out: ${about.left_out.join('; ')}` : '';
+      this._paint();
+      return;
+    }
     try { res = await this.api(`/api/movie/trials?path=${encodeURIComponent(path)}${by}`); } catch (e) {
       if (id === this.loadId) this.$('.player-msg').textContent = `Could not read its odors: ${e.message}`;
       return;
@@ -1213,6 +1243,29 @@ export class MoviePlayer {
     ctx.restore();
   }
 
+  // Deletes the ROI chosen, on its plane only (an ROI of ImageJ's is on one), as Delete and Backspace do in ImageJ one
+  // shown from its ROI Manager: not asked first, but Undo brings it back. Numbered ROIs keep their numbers.
+  _deleteRoi() {
+    if (this.mode !== 'prediction') return;
+    const r = this.selectedRoi == null ? null : this.rois[this.selectedRoi];
+    if (!r) { this._editSay('Choose an ROI to delete first (click on or in it, or on its name), then Delete.'); return; }
+    if (!['edited', 'predicted'].includes(r.source)) {
+      this._editSay(r.source === 'nmf' ? 'This ROI found by NMF is not merged: there is nothing to delete.'
+        : `${r.source === 'manual' ? 'Manual ROIs' : 'ROIs before refinement'} are only shown: delete the predicted ROIs, or their copy edited here.`);
+      return;
+    }
+    if (!this._canEdit()) { this._editSay('These ROIs cannot be edited now.'); return; }
+    if (r.source === 'predicted' && this.edit.hist.current) { this._editSay('Choose its copy as edited here to delete it: the ROIs as predicted stay as they are.'); return; }
+    this._cancelDraw();
+    const s = this._editState(), plane = this._roiPlane(r);
+    // (one predicted may be of several outlines, each an ROI of its own in the copy)
+    const rois = s.rois.filter((x, k) => (r.source === 'edited' ? k !== r.k : x.name !== r.name || (x.z ?? null) !== plane));
+    if (!rois.length) { this._editSay('The last ROI cannot be deleted. Discard… goes back to those predicted.'); return; }
+    this.selectedRoi = null; // (else the next ROI of its name, on another plane, would be chosen in its place)
+    this._commit({ ...s, rois, pointsEdited: true });
+    this.canvas.focus({ preventScroll: true });
+  }
+
   // opens the box to rename the ROI chosen (a predicted one, or its copy), on every plane it is on; keys go there
   _startRename() {
     if (this.mode !== 'prediction') return;
@@ -1640,7 +1693,8 @@ export class MoviePlayer {
     ctx.fillText(at.trial.odor ?? '(odor not named)', 20, 10);
     ctx.font = '12px system-ui, sans-serif';
     const by = this.movie.dff?.by;
-    ctx.fillText(by ? `${by === 'odors' ? 'odor' : 'trial'} ${at.i + 1} / ${this.trials.length} · dF/F` : `trial ${at.i + 1} / ${this.trials.length} · ${on ? 'odor on' : 'before odor'}`, 20, 31);
+    const more = `${at.trial.panel ? ` · ${at.trial.panel}` : ''}${at.trial.registered === false ? ' · NOT registered with the other recordings' : ''}`;
+    ctx.fillText(by ? `${by === 'odors' ? 'odor' : 'trial'} ${at.i + 1} / ${this.trials.length} · dF/F${more}` : `trial ${at.i + 1} / ${this.trials.length} · ${on ? 'odor on' : 'before odor'}`, 20, 31);
     if (on) {
       ctx.shadowBlur = 0;
       ctx.fillStyle = '#ff5a4f';
@@ -1820,7 +1874,7 @@ export class MoviePlayer {
       const b = this.$(`.player-item[data-movie="${i}"]`);
       if (b && !b.nextElementSibling?.classList.contains('player-dff')) b.insertAdjacentHTML('afterend', `<div class="player-dff" data-of="${i}"></div>`);
     }
-    if (this.dff) this._dffAsk(null);
+    return this.dff ? this._dffAsk(items[0].m.path) : null;
   }
 
   // asks the server how each movie's images are coming (`first`: one to make before the others), and again while some are being made
@@ -1838,6 +1892,11 @@ export class MoviePlayer {
     if (d !== this.dff || !this.el.open) return;
     for (const s of res.movies) d.status.set(s.path, s);
     this._dffRender();
+    if (d.first && d.status.get(this.movies[d.first.i].path)?.status === 'ready') {
+      const f = d.first;
+      d.first = null;
+      if (this._untouched(f)) this._loadDff(f.i, 'odors');
+    }
     if (res.movies.some((s) => s.status === 'queued' || s.status === 'running')) d.timer = setTimeout(() => this._dffAsk(null), DFF_POLL_MS);
   }
 
@@ -1851,18 +1910,27 @@ export class MoviePlayer {
       if (!s) { box.innerHTML = ''; continue; }
       const active = (by) => (this.movie?.dff?.of === i && this.movie.dff.by === by ? ' active' : '');
       box.innerHTML = s.status === 'ready' ? Object.entries(DFF_NAMES).map(([by, label]) => `<button type="button" class="player-dff-item${active(by)}"
-          data-dff="${i}" data-by="${by}" title="${this.esc(`${s.source === 'al_analysis' ? "al_analysis' " : 'Made here, as al_analysis makes it: '}${s[by]}`)}">${label}</button>`).join('')
+          data-dff="${i}" data-by="${by}" title="${this.esc(s[by])}">${label}</button>`).join('') + this._dffSource(s)
         : s.status === 'failed' ? `<span class="player-error" title="${this.esc(s.error || '')}">dF/F images could not be made${s.error ? `: ${this.esc(s.error)}` : ''}</span>`
+        : s.status === 'unasked' ? '<span class="muted">dF/F images: made once this movie is opened</span>'
         : `<span class="muted">dF/F images: ${s.status === 'running' ? `being made, ${Math.round(100 * s.fraction)}%` : 'waiting to be made'}</span>
           <progress max="1"${s.status === 'running' ? ` value="${s.fraction}"` : ''}></progress>`;
     }
+  }
+
+  // whose dF/F images they are, and of which recordings: the fly's own analysis may make them otherwise than the site does
+  _dffSource(s) {
+    const own = s.source === 'al_analysis', n = s.about?.recordings.length;
+    return `<span class="muted" title="${this.esc(own ? "From the TIFFs the fly's own analysis (al_analysis, or a fork of it) left with its movies, however it computes dF/F"
+      : 'The recordings have no dF/F TIFFs as new as their movies, so these were made on the server: the mean of 2 volumes from the odor\'s onset, F0 the mean before it in the same trial')}">${
+      n ? `${n} recording${n === 1 ? '' : 's'}, diagnostics first; ` : ''}${own ? "from its own analysis' TIFFs" : 'computed by the site'}</span>`;
   }
 
   // shows a movie's per-trial or per-odor dF/F images, with the movie's ROIs, its trials naming each time point
   _loadDff(i, by) {
     const m = this.movies[i], s = this.dff?.status.get(m.path);
     if (!s || s.status !== 'ready') return;
-    this.load({ ...m, path: s[by], label: `${m.label}: ${DFF_NAMES[by]}`, recordings: m.recordings, size: null, dff: { of: i, by } });
+    this.load({ ...m, path: s[by], label: `${m.label}: ${DFF_NAMES[by]}`, recordings: m.recordings, size: null, dff: { of: i, by, about: s.about } });
   }
 
   // the value of the pixel under the pointer
@@ -1894,6 +1962,8 @@ export class MoviePlayer {
       },
       a: () => (this.draw ? this._cancelDraw() : this._startDraw()),
       r: () => this._startRename(),
+      Delete: () => { if (!e.shiftKey && !e.repeat) this._deleteRoi(); },
+      Backspace: () => { if (!e.shiftKey && !e.repeat) this._deleteRoi(); },
       A: () => this._autoContrast(),
       R: () => this._resetContrast(),
       o: () => { this.showOdors = !this.showOdors; this.$('.player-odors').checked = this.showOdors; this._paint(); },
