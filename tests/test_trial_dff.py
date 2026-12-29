@@ -217,3 +217,28 @@ def test_pulse_window(tmp_path, monkeypatch):
     want = {"glomeruli_diagnostics": np.array(mean_of(DIAG, 2)), "megamat": np.array(mean_of(PANEL, 3))}
     for image, t in zip(got, a["trials"]):
         assert np.abs(want[t["panel"]] - image).max(axis=(1, 2, 3)).min() < 1e-6
+
+
+def test_fly_own_concatenated(two):
+    """With al_analysis' concatenated images in place, its recordings' are taken, though older than their movies; none is computed."""
+    d, each = two
+    old = os.stat(d / PANEL / "mocorr.tif").st_mtime - 100
+    for n, x in each.items():
+        tifffile.imwrite(d / n / "trial_dff.tif", x + 1)
+    os.utime(d / PANEL / "trial_dff.tif", (old, old))
+    assert trial_dff.files(d / movies.CONCAT)["source"] == "computed"
+    for n in trial_dff.OWN[True]:
+        (d / n).write_bytes(b"")  # (only that they are there, and when they were made, matter)
+    f = trial_dff.compute_fly(d / movies.CONCAT)
+    a, got = about(f), tifffile.imread(f["trials"])
+    assert f["source"] == a["source"] == "al_analysis" and a["older"] == [PANEL] and not a["left_out"] and a["windows"] is None
+    assert np.allclose(np.sort(got, axis=None), np.sort(np.concatenate([x + 1 for x in each.values()]), axis=None))
+    # a recording without its own: left out, and said to be, not computed beside them
+    (d / PANEL / "trial_dff.tif").unlink()
+    a = about(trial_dff.compute_fly(d / movies.CONCAT))
+    assert a["source"] == "al_analysis" and a["recordings"] == ["z_diag"] and a["left_out"][0].startswith(PANEL)
+    # concatenated ones older than the movie are not of it: all computed
+    for n in trial_dff.OWN[True]:
+        os.utime(d / n, (0, 0))
+    a = about(trial_dff.compute_fly(d / movies.CONCAT))
+    assert a["source"] == "computed" and len(a["recordings"]) == 2 and a["older"] == []

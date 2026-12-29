@@ -17,8 +17,11 @@ recordings, in one order: that of the plot of an ROI's responses (`roi_responses
 diagnostic panels first), over the same recordings (`extract.recordings`: also any not in the
 concatenated movie, said to be so, as it may be shifted against the ROIs). They are put together
 from each recording's own (`compute_fly`): al_analysis' ``trial_dff.tif`` if every recording has
-one as new as its movie, else all computed here, so that one image is never made otherwise than
-the next.
+one as new as its movie, or if the fly has al_analysis' concatenated images as new as its
+concatenated movie; else all computed here, so that one image is never made otherwise than the next.
+(Those concatenated are of the recordings' ``trial_dff.tif`` as they were then, some of which may be
+older than their motion correction: mostly the same all the same, being of one that gave the same
+movie, but not always, so the player says which.)
 
 al_analysis' files are used only where they are as new as the movie: one made from an older
 motion correction is not of the movie shown (Sam's 2024-06-11/2, whose trial_dff.tif predates
@@ -83,10 +86,12 @@ def files(movie: Path) -> dict:
     movie = Path(movie)
     recs = _recordings(movie)
     if recs:
-        own = [_own(r["movie"], OWN[False][:1]) for r in recs]
-        source = "al_analysis" if all(own) else "computed"
+        file = [r["movie"].parent / OWN[False][0] for r in recs]
+        kept = _own(movie, OWN[True]) and any(p.is_file() for p in file)
+        source = "al_analysis" if kept or all(_own(r["movie"], OWN[False][:1]) for r in recs) else "computed"
         of = [VERSION, source, roi_responses.orders(),
-              *([r["name"], str(_raw(r["movie"])), _key(r["movie"]), _key(r["trials"]), _key(o[0]) if source == "al_analysis" else None] for r, o in zip(recs, own))]
+              *([r["name"], str(_raw(r["movie"])), _key(r["movie"]), _key(r["trials"]), _key(p) if source == "al_analysis" and p.is_file() else None]
+                for r, p in zip(recs, file))]
         k = hashlib.sha1(json.dumps(of).encode()).hexdigest()[:20]
         out = [cache_dir() / f"{k}_fly_{n}" for n in ("trials.tif", "odors.tif", "about.json")]
         return {"trials": str(out[0]), "odors": str(out[1]), "about": str(out[2]), "source": source, "ready": all(p.is_file() for p in out)}
@@ -169,7 +174,8 @@ def compute_fly(movie: Path, also: list[Path] = (), check: Callable[[Path], Path
     module's docstring), `movie` its concatenated one, into the cache (`files`), with ``about``: the
     ``source``, the time points of each (``trials`` and ``odors``: as `labels` gives them, with their
     ``panel`` and whether their recording is ``registered`` with the others), the ``windows`` of the
-    recordings (volumes averaged, if computed here) and those ``left_out`` (why each). An odor's image is the mean of all its trials' in its panel.
+    recordings (volumes averaged, if computed here), those whose al_analysis image is ``older`` than
+    their movie and those ``left_out`` (why each). An odor's image is the mean of all its trials' in its panel.
 
     `also` is `extract.stimulus_folders`' and `check` as `roi_responses.compute` takes them;
     `progress` is told (trials done, of how many). Returns `files`'."""
@@ -189,6 +195,14 @@ def compute_fly(movie: Path, also: list[Path] = (), check: Callable[[Path], Path
         z, _, y, x = size(r)
         left_out.append(f"{r['name']}: its movie is of {z} planes of {x} × {y}, not {want[0]} of {want[3]} × {want[2]}")
         recs.remove(r)
+    own = {r["name"]: _own_images(r, check) for r in recs} if f["source"] == "al_analysis" else {}
+    if any(a is None for a in own.values()):
+        if _own(movie, OWN[True]) and any(a is not None for a in own.values()):
+            # (al_analysis' concatenated images are there: theirs are shown, and none computed beside them)
+            left_out += [f"{r['name']}: no {OWN[False][0]} of its trials, as the fly's other recordings have" for r in recs if own[r["name"]] is None]
+            recs = [r for r in recs if own[r["name"]] is not None]
+        else:
+            own = {}
     tr = [(r, i, t) for r in recs for i, t in enumerate(r["all"]) if _usable(t, r["m"].shape["t"])]
     if not tr:
         raise movies.MovieError("; ".join(["no trial of its recordings has volumes before its odor and with it", *left_out]))
@@ -200,12 +214,6 @@ def compute_fly(movie: Path, also: list[Path] = (), check: Callable[[Path], Path
     rank = {k: i for i, k in enumerate(columns)}
     at = sorted(range(len(tr)), key=lambda i: rank[keys[i]])  # (the trials in their new order; those of one odor as presented)
 
-    own = {}
-    if f["source"] == "al_analysis":
-        for r in recs:
-            own[r["name"]] = _own_images(r, check)
-        if any(a is None for a in own.values()):
-            own = {}
     out = np.empty((len(tr), *want), np.float32)
     for n, i in enumerate(at):
         r, k, t = tr[i]
@@ -221,6 +229,7 @@ def compute_fly(movie: Path, also: list[Path] = (), check: Callable[[Path], Path
         return {"start": n, "onset": n, "end": n, "odor": t["recorded"], "panel": r["panel"], "registered": all(tr[i][0]["registered"] for i in of)}
 
     about = {"source": "al_analysis" if own else "computed", "recordings": [r["name"] for r in recs], "left_out": left_out,
+             "older": [r["name"] for r in recs if not _own(r["movie"], OWN[False][:1])] if own else [],
              "windows": None if own else {n: w["volumes"] for n, w in windows.items()},
              "trials": [label(n, [i]) for n, i in enumerate(at)],
              "odors": [label(n, at[a:b]) for n, (a, b) in enumerate(zip(first, [*first[1:], len(tr)]))]}

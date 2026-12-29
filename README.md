@@ -390,7 +390,9 @@ reason, unknown ROI names, duplicate columns, non-numeric cells, ...).
   (one image per trial, its dF/F averaged over the volumes from the odor's onset that its
   pulse can reach, as many as `P` takes a response from, F0 the mean before it) and *each odor* (the mean of its trials), each named by its odor
   as it is shown. They are the recording's own analysis' (`trial_dff.tif`, `trialmean_dff.tif`)
-  where those are as new as the movie, else made on the
+  where those are as new as the movie (or, of a fly, where its `trial_dff_concat.tif` and
+  `trialmean_dff_concat.tif` are: a recording's older than its motion correction is then named),
+  else made on the
   server, in the background (a bar under the movie while they
   are; the movie chosen first), and kept for next time. Which of the two is said under them:
   al_analysis averages 2 volumes whatever the pulse, and a fork of it may compute dF/F otherwise still (Sam's takes the largest of 3 volumes, and

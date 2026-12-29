@@ -1149,7 +1149,8 @@ between the frontend and the server. Using the app is described in
   recordings registered together, while ROIs are looked at beside `P`'s plot, which has all of them,
   diagnostics first. Both use `extract.recordings` and `roi_responses.order`, so the plot's columns
   and the images are one order. Whoever made each recording's `trial_dff.tif`, its numbers are kept
-  as they are; but if any recording has none, all are computed here, so that two ways of computing
+  as they are; but if any recording has none as new as its movie, and the fly no `*_dff_concat.tif` as
+  new as its own, all are computed here, so that two ways of computing
   dF/F are never side by side in one movie. Those computed here average the volumes the odor pulse can
   reach (`extract.window`, `P`'s), not al_analysis' 2: a 5 s pulse of 1.7 s volumes reaches 4. al_analysis' files are looked for next to the movie as
   listed: its movies are links into `suite2p/`, and following them first hid every one of those files

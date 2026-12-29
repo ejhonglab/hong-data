@@ -373,7 +373,8 @@ export class MoviePlayer {
       this.trials = about[dffBy];
       this.$('.player-odors-row').hidden = !this.trials.length;
       this.$('.player-odors-row').title = `Of ${about.recordings.join(', ')}`;
-      this.$('.player-warnings').textContent = about.left_out.length ? `Left out: ${about.left_out.join('; ')}` : '';
+      this.$('.player-warnings').textContent = [about.left_out.length ? `Left out: ${about.left_out.join('; ')}.` : '',
+        about.older.length ? `dF/F TIFFs older than the motion correction, so perhaps not of this movie: ${about.older.join(', ')}.` : ''].filter(Boolean).join(' ');
       this._paint();
       return;
     }
