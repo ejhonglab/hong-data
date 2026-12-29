@@ -11,6 +11,7 @@ import tifffile
 
 from app import config, extract, movies, roi_responses, trial_dff
 from tests.test_fits import call
+from tests.test_extract import raw_recording, stimuli
 from tests.test_roi_responses import DIAG, PANEL, fly
 from tests.test_tensor import main, root  # noqa: F401 (fixtures)
 
@@ -188,3 +189,31 @@ def test_fly_api(main, root, tmp_path, monkeypatch):  # noqa: F811
     assert s["status"] == "ready", s
     assert [x["panel"] for x in s["about"]["odors"]] == ["glomeruli_diagnostics"] * 2 + ["megamat"] * 2
     assert call(main.movie_info, query={"path": s["odors"]})[1]["t"] == 4
+
+
+def test_pulse_window(tmp_path, monkeypatch):
+    """The images computed here average the volumes a recording's own odor pulse can reach: two where it is not known."""
+    monkeypatch.setattr(config, "DATA_DIR", tmp_path / "data")
+    d = fly(tmp_path)
+    before = trial_dff.compute(d / PANEL / "mocorr.tif", d / PANEL / movies.TRIALS)
+    raw = raw_recording(tmp_path / "ann/raw_data/2024-01-01/1" / PANEL)
+    stimuli(tmp_path / "ann")
+
+    def mean_of(name, n):
+        m = tifffile.imread(d / name / "mocorr.tif").astype(np.float64)
+        f0 = lambda t: m[t["start"]:t["onset"]].mean(0)  # noqa: E731
+        return [((m[t["onset"]:min(t["end"] + 1, t["onset"] + n)] - f0(t)) / f0(t)).mean(0) for t in movies.read_trials(d / name / movies.TRIALS)]
+
+    assert extract.window(raw, extract.WINDOW)["volumes"] == 3
+    f = trial_dff.files(d / PANEL / "mocorr.tif")
+    assert f["trials"] != before["trials"] and not f["ready"]  # (made again once its pulse is known)
+    assert np.allclose(tifffile.imread(before["trials"]), mean_of(PANEL, 2), atol=1e-6)
+    f = trial_dff.compute(d / PANEL / "mocorr.tif", d / PANEL / movies.TRIALS)
+    assert np.allclose(tifffile.imread(f["trials"]), mean_of(PANEL, 3), atol=1e-6)
+    # of a fly, each recording by its own
+    f = trial_dff.compute_fly(d / movies.CONCAT)
+    a, got = about(f), tifffile.imread(f["trials"])
+    assert a["windows"] == {DIAG: 2, PANEL: 3}
+    want = {"glomeruli_diagnostics": np.array(mean_of(DIAG, 2)), "megamat": np.array(mean_of(PANEL, 3))}
+    for image, t in zip(got, a["trials"]):
+        assert np.abs(want[t["panel"]] - image).max(axis=(1, 2, 3)).min() < 1e-6

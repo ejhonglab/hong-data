@@ -1921,9 +1921,10 @@ export class MoviePlayer {
   // whose dF/F images they are, and of which recordings: the fly's own analysis may make them otherwise than the site does
   _dffSource(s) {
     const own = s.source === 'al_analysis', n = s.about?.recordings.length;
+    const over = [...new Set(Object.values(s.about?.windows || {}))].sort((a, b) => a - b).join(' or ');
     return `<span class="muted" title="${this.esc(own ? "From the TIFFs the fly's own analysis (al_analysis, or a fork of it) left with its movies, however it computes dF/F"
-      : 'The recordings have no dF/F TIFFs as new as their movies, so these were made on the server: the mean of 2 volumes from the odor\'s onset, F0 the mean before it in the same trial')}">${
-      n ? `${n} recording${n === 1 ? '' : 's'}, diagnostics first; ` : ''}${own ? "from its own analysis' TIFFs" : 'computed by the site'}</span>`;
+      : 'The recordings have no dF/F TIFFs as new as their movies, so these were made on the server: the mean of the volumes from the odor\'s onset that its pulse can reach (2 where the pulse is not known), F0 the mean before it in the same trial')}">${
+      n ? `${n} recording${n === 1 ? '' : 's'}, diagnostics first; ` : ''}${own ? "from its own analysis' TIFFs" : `computed by the site${over ? `, over ${over} volumes` : ''}`}</span>`;
   }
 
   // shows a movie's per-trial or per-odor dF/F images, with the movie's ROIs, its trials naming each time point

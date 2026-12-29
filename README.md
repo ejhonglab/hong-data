@@ -387,13 +387,13 @@ reason, unknown ROI names, duplicate columns, non-numeric cells, ...).
   the value of the pixel under the pointer.
   Under each movie with trials (but a recording's own, where the fly's concatenated movie,
   `mocorr_concat.tif`, has that recording) are its dF/F images, to show as a movie: *each trial*
-  (one image per trial, its dF/F averaged over the first 2 volumes from the odor's onset,
-  F0 the mean before it) and *each odor* (the mean of its trials), each named by its odor
+  (one image per trial, its dF/F averaged over the volumes from the odor's onset that its
+  pulse can reach, as many as `P` takes a response from, F0 the mean before it) and *each odor* (the mean of its trials), each named by its odor
   as it is shown. They are the recording's own analysis' (`trial_dff.tif`, `trialmean_dff.tif`)
   where those are as new as the movie, else made on the
-  server, as al_analysis makes them, in the background (a bar under the movie while they
+  server, in the background (a bar under the movie while they
   are; the movie chosen first), and kept for next time. Which of the two is said under them:
-  a fork of al_analysis may compute dF/F otherwise (Sam's takes the largest of 3 volumes, and
+  al_analysis averages 2 volumes whatever the pulse, and a fork of it may compute dF/F otherwise still (Sam's takes the largest of 3 volumes, and
   F0 from the odor's first trial), so the two can look different.
   Under a fly's concatenated movie they are of all its recordings, diagnostic panels first, in
   the order `P` plots an ROI's responses in (below), and *each odor* is what the player opens

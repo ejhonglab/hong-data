@@ -1,13 +1,14 @@
-"""Each trial's dF/F image of a movie, and each odor's mean of them, for the movie player: as
-al_analysis makes them (``trial_dff.tif`` and ``trialmean_dff.tif`` in a recording's folder),
-read where al_analysis left them, else computed here, in the background, from the movie and its
-trials.
+"""Each trial's dF/F image of a movie, and each odor's mean of them, for the movie player:
+al_analysis' (``trial_dff.tif`` and ``trialmean_dff.tif`` in a recording's folder), read where it
+left them, else computed here, in the background, from the movie and its trials.
 
-A trial's image is its dF/F at each voxel, (F - F0) / F0, averaged over its first `N_RESPONSE`
-volumes from the odor's onset, F0 the mean of its volumes before the onset (al_analysis'
-``delta_f_over_f``, with its defaults: no fewer baseline volumes, the mean, not the median); an
-odor's, the mean of its trials' (those presented one after another: al_analysis' trials of one
-odor are). On Tom's 2023-05-08/1 diagnostics1 both are al_analysis' files to the last bit (the
+A trial's image is its dF/F at each voxel, (F - F0) / F0, averaged over the volumes from the odor's
+onset that its recording's odor pulse can reach (`extract.window`, as the player's P and an
+extraction take a response from; `extract.N_RESPONSE`, 2, where the pulse is not known), F0 the mean
+of its volumes before the onset (al_analysis' ``delta_f_over_f``, with its defaults: no fewer
+baseline volumes, the mean, not the median); an odor's, the mean of its trials' (those presented one
+after another: al_analysis' trials of one odor are). al_analysis averages 2 volumes whatever the
+pulse: with as many, on Tom's 2023-05-08/1 diagnostics1, both are its files to the last bit (the
 means within 2.4e-7). A fork of al_analysis may make its files otherwise (Sam's: the dF/F of
 largest magnitude of 3 volumes, F0 that of the odor's first trial), and those are what is shown.
 
@@ -41,9 +42,8 @@ import numpy as np
 
 from . import config, extract, movies, roi_responses
 
-N_RESPONSE = 2  # al_analysis' n_volumes_for_response
 OWN = {False: ("trial_dff.tif", "trialmean_dff.tif"), True: ("trial_dff_concat.tif", "trialmean_dff_concat.tif")}
-FLY_VERSION = 1  # of how `compute_fly` puts a fly's images together: 1 more makes them all again
+VERSION = 2  # of how images are computed here and a fly's put together: 1 more makes them all again
 
 
 def cache_dir() -> Path:
@@ -70,6 +70,12 @@ def _recordings(movie: Path) -> list[dict]:
     return extract.recordings(movie.parent) if movie.name == movies.CONCAT else []
 
 
+def _raw(movie: Path) -> Optional[Path]:
+    """The raw data folder of the recording a movie (as listed) is of, if it can be told: its odor pulse is known from it."""
+    raw = None if movie.name == movies.CONCAT else roi_responses.raw_dir(movie.parent.parent)
+    return raw / movie.parent.name if raw and (raw / movie.parent.name / extract.XML).is_file() else None
+
+
 def files(movie: Path) -> dict:
     """Where a movie's (its path as listed, not resolved) per-trial and per-odor dF/F images are, or
     would be: ``trials`` and ``odors`` (paths), ``source`` ("al_analysis" or "computed"), ``ready``
@@ -79,15 +85,15 @@ def files(movie: Path) -> dict:
     if recs:
         own = [_own(r["movie"], OWN[False][:1]) for r in recs]
         source = "al_analysis" if all(own) else "computed"
-        of = [FLY_VERSION, N_RESPONSE, source, roi_responses.orders(),
-              *([r["name"], _key(r["movie"]), _key(r["trials"]), _key(o[0]) if source == "al_analysis" else None] for r, o in zip(recs, own))]
+        of = [VERSION, source, roi_responses.orders(),
+              *([r["name"], str(_raw(r["movie"])), _key(r["movie"]), _key(r["trials"]), _key(o[0]) if source == "al_analysis" else None] for r, o in zip(recs, own))]
         k = hashlib.sha1(json.dumps(of).encode()).hexdigest()[:20]
         out = [cache_dir() / f"{k}_fly_{n}" for n in ("trials.tif", "odors.tif", "about.json")]
         return {"trials": str(out[0]), "odors": str(out[1]), "about": str(out[2]), "source": source, "ready": all(p.is_file() for p in out)}
     own = _own(movie, OWN[movie.name == movies.CONCAT])
     if own:
         return {"trials": str(own[0]), "odors": str(own[1]), "source": "al_analysis", "ready": True}
-    k = _key(movie)
+    k = hashlib.sha1(json.dumps([VERSION, str(_raw(movie)), _key(movie)]).encode()).hexdigest()[:20]
     out = [cache_dir() / f"{k}_trials.tif", cache_dir() / f"{k}_odors.tif"]
     return {"trials": str(out[0]), "odors": str(out[1]), "source": "computed", "ready": all(p.is_file() for p in out)}
 
@@ -97,14 +103,14 @@ def _usable(t: dict, n: int) -> bool:
     return 0 <= t["start"] < t["onset"] <= t["end"] < n
 
 
-def _image(m: movies.Movie, t: dict) -> np.ndarray:
-    """A trial's dF/F image, (Z, C, Y, X)."""
+def _image(m: movies.Movie, t: dict, window: int) -> np.ndarray:
+    """A trial's dF/F image, (Z, C, Y, X): the mean of its first `window` volumes from the odor's onset."""
     s = m.shape
     out = np.empty((s["z"], s["c"], s["y"], s["x"]), np.float32)
     with np.errstate(divide="ignore", invalid="ignore"):
         for c in range(s["c"]):
             base = m.volumes(t["start"], t["onset"] - t["start"], c).mean(axis=0, dtype=np.float64)
-            resp = m.volumes(t["onset"], min(N_RESPONSE, t["end"] + 1 - t["onset"]), c).mean(axis=0, dtype=np.float64)
+            resp = m.volumes(t["onset"], min(window, t["end"] + 1 - t["onset"]), c).mean(axis=0, dtype=np.float64)
             out[:, c] = (resp - base) / base
     return out
 
@@ -120,17 +126,20 @@ def _write(arr: np.ndarray, path: str) -> None:
     os.replace(tmp, path)
 
 
-def compute(movie: Path, trials: Path, progress=None) -> dict:
+def compute(movie: Path, trials: Path, progress=None, also: list[Path] = ()) -> dict:
     """Computes a movie's per-trial and per-odor dF/F images (see the module's docstring) into the
-    cache (`files`), `progress` told (trials done, of how many). Returns `files`'."""
-    m = movies.open_movie(Path(movie))
+    cache (`files`), `progress` told (trials done, of how many); `also` as `compute_fly` takes it.
+    Returns `files`'."""
+    movie = Path(movie)
+    window = extract.window(_raw(movie), extract.WINDOW, also)["volumes"]
+    m = movies.open_movie(movie)
     s = m.shape
     tr = [t for t in movies.read_trials(Path(trials)) if _usable(t, s["t"])]
     if not tr:
         raise movies.MovieError("none of its trials has volumes before its odor and with it, in the movie")
     out = np.empty((len(tr), s["z"], s["c"], s["y"], s["x"]), np.float32)
     for k, t in enumerate(tr):
-        out[k] = _image(m, t)
+        out[k] = _image(m, t, window)
         if progress:
             progress(k + 1, len(tr))
     groups = [k for k, t in enumerate(tr) if k == 0 or tr[k - 1]["odor"] != t["odor"]] + [len(tr)]
@@ -159,13 +168,13 @@ def compute_fly(movie: Path, also: list[Path] = (), check: Callable[[Path], Path
     """Puts together the per-trial and per-odor dF/F images of all of a fly's recordings (see the
     module's docstring), `movie` its concatenated one, into the cache (`files`), with ``about``: the
     ``source``, the time points of each (``trials`` and ``odors``: as `labels` gives them, with their
-    ``panel`` and whether their recording is ``registered`` with the others) and the recordings
-    ``left_out`` (why each). An odor's image is the mean of all its trials' in its panel.
+    ``panel`` and whether their recording is ``registered`` with the others), the ``windows`` of the
+    recordings (volumes averaged, if computed here) and those ``left_out`` (why each). An odor's image is the mean of all its trials' in its panel.
 
     `also` is `extract.stimulus_folders`' and `check` as `roi_responses.compute` takes them;
     `progress` is told (trials done, of how many). Returns `files`'."""
     f, fly = files(movie), movie.parent
-    raw, together = roi_responses.raw_dir(fly), set(movies._concat_recordings(fly, movie))
+    together = set(movies._concat_recordings(fly, movie))
     recs, left_out = [], []
     for r in _recordings(movie):
         try:
@@ -184,8 +193,8 @@ def compute_fly(movie: Path, also: list[Path] = (), check: Callable[[Path], Path
     if not tr:
         raise movies.MovieError("; ".join(["no trial of its recordings has volumes before its odor and with it", *left_out]))
 
-    yaml_odors = [o for r in recs for o in roi_responses._yaml_order(
-        extract.window(raw / r["name"] if raw else None, extract.WINDOW, also).get("yaml"))]
+    windows = {r["name"]: extract.window(_raw(r["movie"]), extract.WINDOW, also) for r in recs}
+    yaml_odors = [o for w in windows.values() for o in roi_responses._yaml_order(w.get("yaml"))]
     keys = [(r["panel"], " + ".join(t["odors"])) for r, _, t in tr]
     columns = roi_responses.order(list(dict.fromkeys(keys)), [r["panel"] for r in recs], yaml_odors)
     rank = {k: i for i, k in enumerate(columns)}
@@ -200,7 +209,7 @@ def compute_fly(movie: Path, also: list[Path] = (), check: Callable[[Path], Path
     out = np.empty((len(tr), *want), np.float32)
     for n, i in enumerate(at):
         r, k, t = tr[i]
-        out[n] = own[r["name"]][k] if own else _image(r["m"], t)
+        out[n] = own[r["name"]][k] if own else _image(r["m"], t, windows[r["name"]]["volumes"])
         if progress:
             progress(n + 1, len(tr))
     ordered = [keys[i] for i in at]
@@ -212,6 +221,7 @@ def compute_fly(movie: Path, also: list[Path] = (), check: Callable[[Path], Path
         return {"start": n, "onset": n, "end": n, "odor": t["recorded"], "panel": r["panel"], "registered": all(tr[i][0]["registered"] for i in of)}
 
     about = {"source": "al_analysis" if own else "computed", "recordings": [r["name"] for r in recs], "left_out": left_out,
+             "windows": None if own else {n: w["volumes"] for n, w in windows.items()},
              "trials": [label(n, [i]) for n, i in enumerate(at)],
              "odors": [label(n, at[a:b]) for n, (a, b) in enumerate(zip(first, [*first[1:], len(tr)]))]}
     _write(out, f["trials"])
@@ -286,7 +296,7 @@ def _job(it: dict, also: list[Path], check: Callable[[Path], Path]) -> Callable:
     movie = Path(it["path"])
     if _recordings(movie):
         return lambda tell: compute_fly(movie, also, check, tell)
-    return lambda tell: compute(movie, Path(it["trials"]), tell)
+    return lambda tell: compute(movie, Path(it["trials"]), tell, also)
 
 
 def status(items: list[dict], first: Optional[str] = None, also: list[Path] = (), check: Callable[[Path], Path] = Path) -> list[dict]:
