@@ -233,6 +233,19 @@ def test_fly_own_concatenated(two):
     a, got = about(f), tifffile.imread(f["trials"])
     assert f["source"] == a["source"] == "al_analysis" and a["older"] == [PANEL] and not a["left_out"] and a["windows"] is None
     assert np.allclose(np.sort(got, axis=None), np.sort(np.concatenate([x + 1 for x in each.values()]), axis=None))
+    # one older, but of the movie as it is now: not named, by al_analysis' formula or the fork's
+    m = tifffile.imread(d / PANEL / "mocorr.tif").astype(np.float64)
+    tr = movies.read_trials(d / PANEL / movies.TRIALS)
+    fork = []
+    for i, t in enumerate(tr):
+        f0 = m[tr[i - i % 3]["start"]:tr[i - i % 3]["onset"]].mean(0)
+        x = (m[t["onset"]:min(t["end"] + 1, t["onset"] + 3)] - f0) / f0
+        fork.append(np.take_along_axis(x, np.abs(x).argmax(0)[None], 0)[0])
+    for x, named in [(each[PANEL], []), (np.array(fork, np.float32), []), (np.roll(each[PANEL], 1, axis=-1), [PANEL])]:
+        tifffile.imwrite(d / PANEL / "trial_dff.tif", x)
+        os.utime(d / PANEL / "trial_dff.tif", (old, old))
+        assert about(trial_dff.compute_fly(d / movies.CONCAT))["older"] == named
+        old -= 1
     # a recording without its own: left out, and said to be, not computed beside them
     (d / PANEL / "trial_dff.tif").unlink()
     a = about(trial_dff.compute_fly(d / movies.CONCAT))

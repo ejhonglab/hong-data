@@ -391,7 +391,8 @@ reason, unknown ROI names, duplicate columns, non-numeric cells, ...).
   pulse can reach, as many as `P` takes a response from, F0 the mean before it) and *each odor* (the mean of its trials), each named by its odor
   as it is shown. They are the recording's own analysis' (`trial_dff.tif`, `trialmean_dff.tif`)
   where those are as new as the movie (or, of a fly, where its `trial_dff_concat.tif` and
-  `trialmean_dff_concat.tif` are: a recording's older than its motion correction is then named),
+  `trialmean_dff_concat.tif` are: a recording's from before its last motion correction is then
+  named, if it does not match the movie),
   else made on the
   server, in the background (a bar under the movie while they
   are; the movie chosen first), and kept for next time. Which of the two is said under them:

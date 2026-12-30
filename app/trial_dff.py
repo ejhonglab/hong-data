@@ -21,7 +21,8 @@ one as new as its movie, or if the fly has al_analysis' concatenated images as n
 concatenated movie; else all computed here, so that one image is never made otherwise than the next.
 (Those concatenated are of the recordings' ``trial_dff.tif`` as they were then, some of which may be
 older than their motion correction: mostly the same all the same, being of one that gave the same
-movie, but not always, so the player says which.)
+movie, but not always. So those older are made again from the movie, by the formulas they may be of
+(`_of_movie`), and the player says which cannot be.)
 
 al_analysis' files are used only where they are as new as the movie: one made from an older
 motion correction is not of the movie shown (Sam's 2024-06-11/2, whose trial_dff.tif predates
@@ -92,6 +93,8 @@ def files(movie: Path) -> dict:
         of = [VERSION, source, roi_responses.orders(),
               *([r["name"], str(_raw(r["movie"])), _key(r["movie"]), _key(r["trials"]), _key(p) if source == "al_analysis" and p.is_file() else None]
                 for r, p in zip(recs, file))]
+        if source == "al_analysis" and not all(_own(r["movie"], OWN[False][:1]) for r in recs):
+            of.append("older ones checked")  # (`_of_movie`: not those kept from before it was)
         k = hashlib.sha1(json.dumps(of).encode()).hexdigest()[:20]
         out = [cache_dir() / f"{k}_fly_{n}" for n in ("trials.tif", "odors.tif", "about.json")]
         return {"trials": str(out[0]), "odors": str(out[1]), "about": str(out[2]), "source": source, "ready": all(p.is_file() for p in out)}
@@ -169,13 +172,41 @@ def _own_images(rec: dict, check: Callable[[Path], Path]) -> Optional[np.ndarray
     return a.reshape(shape) if a.size == np.prod(shape) and a.shape[-2:] == shape[-2:] else None
 
 
+def _of_movie(rec: dict, images: np.ndarray) -> bool:
+    """Whether a recording's al_analysis images (`_own_images`) are of its movie as it is now: some of
+    its trials' are what a formula of al_analysis, or of Sam's fork, gives from it. That is the mean, or
+    the change of the largest magnitude, of 2 or 3 volumes from the odor's onset, F0 of the trial or of
+    the first of its odor's 3, to which the fork adds 20 if it is below 15 anywhere. (One of another
+    formula cannot be told from one of another movie: False.)"""
+    m, every = rec["m"], rec["all"]
+    ok = [i for i, t in enumerate(every) if _usable(t, m.shape["t"]) and _usable(every[i - i % 3], m.shape["t"])]
+    read = lambda start, n: np.stack([m.volumes(start, n, c) for c in range(m.shape["c"])], axis=2).astype(np.float64)  # noqa: E731
+    for i in sorted({ok[k] for k in (1 % len(ok), len(ok) // 2, max(len(ok) - 2, 0))}) if ok else []:
+        t, image = every[i], np.asarray(images[i], np.float64)
+        after = read(t["onset"], min(3, t["end"] + 1 - t["onset"]))
+        same = False
+        for of in {i, i - i % 3}:
+            base = read(every[of]["start"], every[of]["onset"] - every[of]["start"]).mean(axis=0)
+            for f0 in (base, base + 20) if base.min() < 15 else (base,):
+                with np.errstate(divide="ignore", invalid="ignore"):
+                    dff = (after - f0) / f0
+                for n in (2, 3):
+                    d = dff[:n]
+                    for made in (d.mean(axis=0), np.take_along_axis(d, np.abs(d).argmax(axis=0)[None], 0)[0]):
+                        at = np.isfinite(made) & np.isfinite(image)
+                        same |= bool(at.any()) and np.mean(np.abs(made - image)[at] <= 1e-3 * (1 + np.abs(made[at]))) > 0.99
+        if not same:
+            return False
+    return bool(ok)
+
+
 def compute_fly(movie: Path, also: list[Path] = (), check: Callable[[Path], Path] = Path, progress=None) -> dict:
     """Puts together the per-trial and per-odor dF/F images of all of a fly's recordings (see the
     module's docstring), `movie` its concatenated one, into the cache (`files`), with ``about``: the
     ``source``, the time points of each (``trials`` and ``odors``: as `labels` gives them, with their
     ``panel`` and whether their recording is ``registered`` with the others), the ``windows`` of the
     recordings (volumes averaged, if computed here), those whose al_analysis image is ``older`` than
-    their movie and those ``left_out`` (why each). An odor's image is the mean of all its trials' in its panel.
+    their movie and not of it as it is now (`_of_movie`) and those ``left_out`` (why each). An odor's image is the mean of all its trials' in its panel.
 
     `also` is `extract.stimulus_folders`' and `check` as `roi_responses.compute` takes them;
     `progress` is told (trials done, of how many). Returns `files`'."""
@@ -229,7 +260,7 @@ def compute_fly(movie: Path, also: list[Path] = (), check: Callable[[Path], Path
         return {"start": n, "onset": n, "end": n, "odor": t["recorded"], "panel": r["panel"], "registered": all(tr[i][0]["registered"] for i in of)}
 
     about = {"source": "al_analysis" if own else "computed", "recordings": [r["name"] for r in recs], "left_out": left_out,
-             "older": [r["name"] for r in recs if not _own(r["movie"], OWN[False][:1])] if own else [],
+             "older": [r["name"] for r in recs if not _own(r["movie"], OWN[False][:1]) and not _of_movie(r, own[r["name"]])] if own else [],
              "windows": None if own else {n: w["volumes"] for n, w in windows.items()},
              "trials": [label(n, [i]) for n, i in enumerate(at)],
              "odors": [label(n, at[a:b]) for n, (a, b) in enumerate(zip(first, [*first[1:], len(tr)]))]}
