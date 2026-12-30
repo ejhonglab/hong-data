@@ -118,6 +118,7 @@ async function api(path, { method = 'GET', json, form } = {}) {
   if (form) init.body = form;
   let res;
   try { res = await fetch(path, init); } catch (e) { throw new Error(`cannot reach the server (${e.message})`); }
+  checkVersion();
   let body = null;
   const text = await res.text();
   try { body = text ? JSON.parse(text) : null; } catch { body = null; }
@@ -9303,8 +9304,9 @@ api('/api/health').then((h) => { $('#topbar-status').textContent = ''; showVersi
   .catch(() => { $('#topbar-status').textContent = 'server unreachable'; });
 
 // The version of the code this page runs (app/version.py: as the server said when the page
-// was loaded), in the footer; and once the page is looked at again, if the server has been
-// deployed again since, which it now runs (to reload for).
+// was loaded), in the footer; and once the page is looked at again or asks the server for
+// something, if the server has been deployed again since, which it now runs (to reload for),
+// said in the movie player too, which covers the footer.
 let pageVersion = null, versionCheckedAt = 0;
 const sameVersion = (a, b) => a?.commit === b?.commit && a?.dirty === b?.dirty && (!a?.dirty || a?.built === b?.built);
 function versionHtml(v) {
@@ -9315,12 +9317,13 @@ function showVersion(v, now = v) {
   const el = $('#site-footer');
   if (pageVersion === null) pageVersion = v || false;
   if (!pageVersion) return;
+  $('.version-stale').hidden = !now || sameVersion(now, pageVersion);
   el.hidden = false;
   el.title = `${pageVersion.commit}: ${pageVersion.subject}`;
   el.innerHTML = `Version ${versionHtml(pageVersion)}${now && !sameVersion(now, pageVersion)
     ? ` · <span class="stale">the server now runs ${versionHtml(now)}: <a href="#" data-reload>reload</a> to use it</span>` : ''}`;
-  $('[data-reload]', el)?.addEventListener('click', (e) => { e.preventDefault(); location.reload(); });
 }
+document.addEventListener('click', (e) => { if (e.target.closest?.('[data-reload]')) { e.preventDefault(); location.reload(); } });
 function checkVersion() {
   if (document.hidden || !pageVersion || Date.now() - versionCheckedAt < 30e3) return;
   versionCheckedAt = Date.now();

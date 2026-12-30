@@ -179,7 +179,7 @@ def test_fly_api(main, root, tmp_path, monkeypatch):  # noqa: F811
     (d / movies.TRIALS).write_text((d / DIAG / movies.TRIALS).read_text())
     item = {"path": str(d / movies.CONCAT), "trials": str(d / movies.TRIALS)}
     # (made only for the movie shown, not of every fly listed)
-    ask = lambda first: call(main.movie_trial_dff, method="POST", body={"movies": [item], "first": first})[1]["movies"][0]  # noqa: E731
+    ask = lambda first: call(main.movie_trial_dff, method="POST", body={"movies": [item], "first": first, "about": True})[1]["movies"][0]  # noqa: E731
     assert ask(None)["status"] == "unasked"
     for _ in range(200):
         s = ask(item["path"])
@@ -189,6 +189,9 @@ def test_fly_api(main, root, tmp_path, monkeypatch):  # noqa: F811
     assert s["status"] == "ready", s
     assert [x["panel"] for x in s["about"]["odors"]] == ["glomeruli_diagnostics"] * 2 + ["megamat"] * 2
     assert call(main.movie_info, query={"path": s["odors"]})[1]["t"] == 4
+    # a page from before they were in an order of their own, which would name them by the trials file: not given them
+    s = call(main.movie_trial_dff, method="POST", body={"movies": [item], "first": item["path"]})[1]["movies"][0]
+    assert s["status"] == "failed" and "reload" in s["error"] and "odors" not in s and s["path"] == item["path"]
 
 
 def test_pulse_window(tmp_path, monkeypatch):

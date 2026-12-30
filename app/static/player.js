@@ -1885,7 +1885,7 @@ export class MoviePlayer {
     clearTimeout(d.timer);
     let res;
     try {
-      res = await this.api('/api/movie/trial_dff', { method: 'POST', json: { movies: d.items.map(({ m }) => ({ path: m.path, trials: m.trials })), first } });
+      res = await this.api('/api/movie/trial_dff', { method: 'POST', json: { movies: d.items.map(({ m }) => ({ path: m.path, trials: m.trials })), first, about: true } });
     } catch (e) {
       if (d === this.dff) this._dffRender(e.message);
       return;

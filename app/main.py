@@ -1459,7 +1459,9 @@ async def movie_trial_dff(request: Request) -> Response:
     """Each trial's dF/F image of movies, and each odor's mean (`trial_dff`): {"movies": [{"path", "trials"}] (a movie
     and its trials file, on the server), "first": the path of one to compute before the others}. Returns of each its
     images' paths and how they are coming (`trial_dff.status`; of a fly's concatenated movie, with what each time point
-    is: ``about``); those not there yet are computed in the background."""
+    is: ``about``); those not there yet are computed in the background. A page that does not say it reads that
+    ("about": true) is from before a fly's images were put in another order than its trials file's, by which it
+    would name them (as one left open over an update did, 2026-12-29): it is told to be reloaded, not given them."""
     body = await request.json()
     items = body.get("movies") if isinstance(body, dict) else None
     if not isinstance(items, list) or len(items) > 500 or not all(isinstance(i, dict) for i in items):
@@ -1477,6 +1479,9 @@ async def movie_trial_dff(request: Request) -> Response:
                                 extract.stimulus_folders(db, config.TENSOR_ROOT), _movie_check), ok
 
     st, ok = await run_in_threadpool(run)
+    if body.get("about") is not True:
+        st = [{"status": "failed", "error": "the site was updated since this page was opened: reload it"}
+              if Path(o["path"]).name == movies.CONCAT else s for s, o in zip(st, ok)]
     return JSONResponse({"movies": [{**s, "path": o["asked"]} for s, o in zip(st, ok)]})
 
 
