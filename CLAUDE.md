@@ -7,3 +7,5 @@
   (`ExecStartPre`), so `restart-olfdb` should fix it; if not, run
   `docker network disconnect -f olfdb_default olfdb-worker && docker start olfdb-worker`.
   See DEPLOY.md, section 7.
+
+@AGENTS.md
